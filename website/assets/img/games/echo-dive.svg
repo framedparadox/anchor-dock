@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#0b4a63"/><stop offset="1" stop-color="#02111a"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#7ff3ff" stop-opacity=".55"/><stop offset="1" stop-color="#7ff3ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="beacon"><stop offset="0" stop-color="#ff7a4d" stop-opacity=".85"/><stop offset="1" stop-color="#ff5a36" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <circle cx="144" cy="244" r="150" fill="url(#glow)"/>
+  <g fill="none" stroke="#8df5ff">
+    <circle cx="144" cy="244" r="52" stroke-width="4" opacity=".8"/>
+    <circle cx="144" cy="244" r="96" stroke-width="3" opacity=".45"/>
+    <circle cx="144" cy="244" r="146" stroke-width="2" opacity=".22"/>
+  </g>
+  <g fill="none" stroke="#a9f7ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M92 130h104v78h86" opacity=".95"/>
+    <path d="M232 296v-40M232 296h76" opacity=".7"/>
+    <path d="M282 100h40v68" opacity=".35"/>
+  </g>
+  <circle cx="144" cy="244" r="22" fill="#fff"/>
+  <circle cx="306" cy="248" r="56" fill="url(#beacon)"/>
+  <circle cx="306" cy="248" r="17" fill="#ff6a3d"/>
+</svg>

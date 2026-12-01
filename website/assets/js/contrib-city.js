@@ -1,284 +1,382 @@
-/* Anchor — "My commits, as a city"
-   A real snapshot of github.com/ajaykontham's contribution graph,
-   rendered as a 3D skyline. No dragging, no clicking — the camera
-   is purely scroll-scrubbed: scrolling the page moves it from a
-   flat, top-down read (like the real GitHub graph) into the angled
-   skyline view, with buildings rising in step.
+/* A year of contributions, drawn on a 2D canvas as a calendar that stands up
+   into a skyline. Colours come from the theme tokens. Motion is spring based, so
+   switching view or dragging can interrupt it at any point, and nothing is
+   redrawn once it settles.
 
-   The data in assets/data/github-contributions.json is a static
-   snapshot fetched at build time from github.com/users/ajaykontham/
-   contributions — GitHub's contribution calendar has no public,
-   CORS-enabled read API, so it can't be fetched live from a
-   browser on another origin. */
-(function () {
-  "use strict";
+   assets/data/github-contributions.json is a static snapshot: GitHub offers no
+   contribution calendar a browser on another origin can read. */
+(() => {
+  'use strict';
 
-  const root = document.getElementById("city");
-  if (!root || typeof THREE === "undefined") return;
+  const root = document.getElementById('activity');
+  const M = window.Motion;
+  if (!root || !M) return;
 
-  const viewport = document.getElementById("city-viewport");
-  const peakDescEl = document.getElementById("city-peak-desc");
-  const peakBadgeEl = document.getElementById("city-peak-badge");
-  const peakAmtEl = document.getElementById("city-peak-amt");
-  const peakDateEl = document.getElementById("city-peak-date");
-  const statTotalEl = document.getElementById("city-stat-total");
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('activity-canvas');
+  const ctx = canvas.getContext('2d');
+  const stage = $('activity-scroller');
+  const tip = $('activity-tip');
+  const readout = $('activity-readout');
+  const live = $('activity-live');
+  const viewButtons = Array.from(root.querySelectorAll('[data-view]'));
 
-  const GH = { 0: 0xebedf0, 1: 0x9be9a8, 2: 0x40c463, 3: 0x30a14e, 4: 0x216e39 };
+  const YAW = -0.42;           // resting rotation of the skyline, radians
+  const YAW_LIMIT = 0.5;       // how far a drag can turn it either side of rest
+  const PITCH = 0.62;          // elevation of the camera above the skyline
+  const CELL = 0.8;            // footprint of a day, in grid units
+  const MAX_HEIGHT = 11;
 
-  let WEEKS = 53;
-  const DAYS_PER_WEEK = 7;
-  let peakBuildingRef = null;
-  let peakCommits = 0;
+  const rise = M.spring(0, { response: 0.9 });
+  const turn = M.spring(0, { response: 0.55, damping: 0.85 });
+  const intro = M.spring(0, { response: 1.5 });
 
-  /* ---------------------------------------------------------------------
-   * 1. Scene, camera, lights — no OrbitControls, the canvas never
-   *    intercepts pointer input (see pointer-events:none in CSS).
-   * ------------------------------------------------------------------- */
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(26, viewport.clientWidth / Math.max(1, viewport.clientHeight), 0.1, 1000);
+  let all = [];
+  let days = [];                // the days on screen: a full year, or half on narrow screens
+  let weeks = 53;
+  let year = 53;
+  let peak = null;             // the busiest day, if it is on screen
+  let busiest = null;          // the busiest day of the whole year
+  let dates = [];
+  let palette = null;
+  let shapes = [];             // what was painted, for hit testing
+  let size = { w: 0, h: 0 };
+  let hover = null;
+  let selected = null;
+  let drag = null;
+  let frame = 0;
+  let last = 0;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setSize(viewport.clientWidth, viewport.clientHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  viewport.appendChild(renderer.domElement);
+  const fmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const fmtShort = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const when = (d) => fmt.format(new Date(d.date + 'T00:00:00Z'));
+  const describe = (d) => (d.commits === 0 ? 'No contributions' : d.commits + (d.commits === 1 ? ' contribution' : ' contributions')) + ' on ' + when(d);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.74));
+  /* ---------- Colour ---------- */
+  function readPalette() {
+    const css = getComputedStyle(document.documentElement);
+    const v = (n) => css.getPropertyValue(n).trim();
+    const rgb = (hex) => {
+      const n = parseInt(hex.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    palette = {
+      heat: [0, 1, 2, 3, 4].map((i) => rgb(v('--heat-' + i))),
+      peak: rgb(v('--coral')),
+      ink: v('--ink'),
+      ink2: v('--ink-2'),
+      font: v('--font'),
+    };
+  }
+  const paint = (c, k, lift = 0) => 'rgb(' + c.map((x) => Math.round(x * k + (255 - x * k) * lift)).join(',') + ')';
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xe6e8eb, 0.35);
-  hemi.position.set(0, 40, 0);
-  scene.add(hemi);
+  /* ---------- Geometry ---------- */
+  function resize() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    size = { w, h };
+    fitWeeks(w < 520 ? 26 : year);
+    request();
+  }
 
-  const dirLight = new THREE.DirectionalLight(0xfffdf9, 0.66);
-  dirLight.position.set(26, 48, 34);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.set(2048, 2048);
-  dirLight.shadow.camera.near = 10;
-  dirLight.shadow.camera.far = 130;
-  const dBounds = 28;
-  dirLight.shadow.camera.left = -dBounds;
-  dirLight.shadow.camera.right = dBounds;
-  dirLight.shadow.camera.top = dBounds;
-  dirLight.shadow.camera.bottom = -dBounds;
-  dirLight.shadow.bias = -0.0005;
-  scene.add(dirLight);
+  /* Narrow screens show recent weeks at a readable size rather than a tiny year. */
+  function fitWeeks(count) {
+    if (!all.length || count === weeks && days.length) return;
+    const first = year - Math.min(count, year);
+    days = all.filter((d) => d.week >= first).map((d) => ({ ...d, week: d.week - first, source: d }));
+    weeks = Math.min(count, year);
+    peak = days.find((d) => d.source === busiest) || null;
+    dates = monthStarts();
+    hover = null;
+    selected = null;
+    $('activity-range').textContent = weeks < year ? 'Showing the last six months.' : '';
+  }
 
-  const fillLight = new THREE.DirectionalLight(0xeef6f0, 0.26);
-  fillLight.position.set(-30, 20, -15);
-  scene.add(fillLight);
+  const heightOf = (d) => (d.commits === 0 ? 0.12 : 0.5 + (MAX_HEIGHT - 0.5) * Math.sqrt(d.commits / busiest.commits));
 
-  /* ---------------------------------------------------------------------
-   * 2. The grid of buildings, built from the real contribution data
-   * ------------------------------------------------------------------- */
-  const cityGroup = new THREE.Group();
-  scene.add(cityGroup);
+  /* Each week rises a little after the one before it. */
+  const grown = (d) => {
+    const t = Math.min(1, Math.max(0, intro.value * 1.7 - (d.week / weeks) * 0.7));
+    return t * t * (3 - 2 * t);
+  };
 
-  const SPACING_X = 0.74;
-  const SPACING_Z = 0.78;
-  const BAR_WIDTH = 0.58;
-  const BAR_DEPTH = 0.6;
-  const PEAK_HEIGHT_UNITS = 12.5; // tallest building always reads the same height, regardless of data scale
+  function draw() {
+    if (!days.length || !size.w) return;
+    if (!palette) readPalette();
+    const t = Math.min(1.05, Math.max(0, rise.value));
+    const yaw = (YAW + turn.value) * t;
+    const pitch = Math.PI / 2 + (PITCH - Math.PI / 2) * t;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const sp = Math.sin(pitch);
+    const cp = Math.cos(pitch);
+    const project = (x, z, y) => [x * cos - z * sin, (x * sin + z * cos) * sp - y * cp];
+    const half = CELL / 2;
 
-  let gridWidth = 0;
-  let gridDepth = (DAYS_PER_WEEK - 1) * SPACING_Z;
-  const unitBoxGeo = new THREE.BoxGeometry(BAR_WIDTH, 1, BAR_DEPTH);
-  unitBoxGeo.translate(0, 0.5, 0);
+    const boxes = days.map((d) => {
+      const x = d.week - (weeks - 1) / 2;
+      const z = d.day - 3;
+      const y = heightOf(d) * t * grown(d);
+      const corner = (dx, dz, h) => project(x + dx * half, z + dz * half, h);
+      const top = [corner(-1, -1, y), corner(1, -1, y), corner(1, 1, y), corner(-1, 1, y)];
+      const front = [corner(-1, 1, y), corner(1, 1, y), corner(1, 1, 0), corner(-1, 1, 0)];
+      const sx = sin < 0 ? -1 : 1;
+      const side = [corner(sx, -1, y), corner(sx, 1, y), corner(sx, 1, 0), corner(sx, -1, 0)];
+      return { d, depth: x * sin + z * cos, faces: [side, front, top], y };
+    });
+    boxes.sort((a, b) => a.depth - b.depth);
 
-  const peakRingGeo = new THREE.RingGeometry(0.42, 0.58, 32);
-  peakRingGeo.rotateX(-Math.PI / 2);
-  const peakRingMat = new THREE.MeshBasicMaterial({ color: 0x22c3a6, side: THREE.DoubleSide, transparent: true, opacity: 0 });
-  const peakRing = new THREE.Mesh(peakRingGeo, peakRingMat);
-  cityGroup.add(peakRing);
-
-  let buildings = [];
-  let basePad = null;
-
-  function buildCity(days) {
-    gridWidth = (WEEKS - 1) * SPACING_X;
-
-    basePad = new THREE.Mesh(
-      new THREE.BoxGeometry(gridWidth + 1.8, 0.18, gridDepth + 1.6),
-      new THREE.MeshLambertMaterial({ color: 0xe9eae7 })
-    );
-    basePad.position.set(0, -0.09, 0);
-    basePad.receiveShadow = true;
-    cityGroup.add(basePad);
-
-    peakCommits = days.reduce((m, d) => Math.max(m, d.commits), 1);
-    const heightScale = PEAK_HEIGHT_UNITS / peakCommits;
-
-    days.forEach((d) => {
-      const x = d.week * SPACING_X - gridWidth / 2;
-      const z = d.day * SPACING_Z - gridDepth / 2;
-      const targetHeight = d.commits === 0 ? 0.08 : Math.max(0.28, d.commits * heightScale);
-
-      const mesh = new THREE.Mesh(unitBoxGeo, new THREE.MeshLambertMaterial({ color: GH[d.level] || GH[0], emissive: 0x000000 }));
-      mesh.position.set(x, 0, z);
-      mesh.scale.set(1, 0.001, 1);
-      mesh.castShadow = d.commits > 0;
-      mesh.receiveShadow = true;
-      mesh.userData = { week: d.week, day: d.day, commits: d.commits, targetHeight };
-
-      if (d.commits === peakCommits && !peakBuildingRef) {
-        peakBuildingRef = mesh;
-        peakRing.position.set(x, 0.03, z);
+    let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
+    for (const b of boxes) {
+      for (const face of b.faces) {
+        for (const [px, py] of face) {
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
       }
+    }
+    const pad = 22;
+    const scale = Math.min((size.w - pad * 2) / (maxX - minX), (size.h - pad * 2 - 18) / (maxY - minY));
+    const ox = (size.w - (maxX - minX) * scale) / 2 - minX * scale;
+    const oy = (size.h - (maxY - minY) * scale) / 2 - minY * scale + 6;
 
-      cityGroup.add(mesh);
-      buildings.push(mesh);
-    });
-  }
-
-  /* ---------------------------------------------------------------------
-   * 3. Two camera states — a near-flat overhead read, and the angled
-   *    skyline — interpolated purely by scroll position.
-   * ------------------------------------------------------------------- */
-  function easeInOut(t) {
-    return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
-  }
-
-  function responsiveDistanceMultiplier() {
-    const aspect = Math.max(0.45, viewport.clientWidth / Math.max(1, viewport.clientHeight));
-    if (aspect < 1.85) return Math.min(2.35, Math.pow(1.85 / aspect, 0.82));
-    return 1;
-  }
-
-  function overheadVectors() {
-    const mult = responsiveDistanceMultiplier();
-    const r = 50 * mult, phi = 0.26;
-    const target = new THREE.Vector3(0, 0.6, 0);
-    const pos = new THREE.Vector3(target.x, target.y + r * Math.cos(phi), target.z + r * Math.sin(phi));
-    return { pos, target };
-  }
-
-  function frontVectors() {
-    const mult = responsiveDistanceMultiplier();
-    const r = 49 * mult, theta = -0.06, phi = 1.3;
-    const target = new THREE.Vector3(0, 3.1 / Math.sqrt(mult), 0);
-    const pos = new THREE.Vector3(
-      target.x + r * Math.sin(phi) * Math.sin(theta),
-      target.y + r * Math.cos(phi),
-      target.z + r * Math.sin(phi) * Math.cos(theta)
-    );
-    return { pos, target };
-  }
-
-  /* ---------------------------------------------------------------------
-   * 4. Scroll-driven progress (0 = top-down, 1 = fully risen skyline)
-   * ------------------------------------------------------------------- */
-  let rawProgress = 0;
-  let smoothedProgress = 0;
-
-  function computeProgress() {
-    const rect = viewport.getBoundingClientRect();
-    const vh = window.innerHeight || document.documentElement.clientHeight;
-    const startY = vh;        // card top at the bottom edge of the viewport → 0
-    const endY = vh * 0.32;   // card top ~a third down the viewport → 1
-    const t = (startY - rect.top) / (startY - endY);
-    return Math.max(0, Math.min(1, t));
-  }
-
-  /* ---------------------------------------------------------------------
-   * 5. Render loop
-   * ------------------------------------------------------------------- */
-  const projected = new THREE.Vector3();
-  let booted = false;
-
-  function updatePeakBadge(opacity) {
-    peakBadgeEl.style.opacity = String(opacity);
-    if (!peakBuildingRef || opacity <= 0.01) return;
-
-    projected.set(peakBuildingRef.position.x, peakBuildingRef.scale.y + 0.35, peakBuildingRef.position.z);
-    projected.project(camera);
-
-    const cw = viewport.clientWidth, ch = viewport.clientHeight;
-    let x = (projected.x * 0.5 + 0.5) * cw;
-    let y = (-(projected.y * 0.5) + 0.5) * ch;
-    x = Math.max(76, Math.min(cw - 76, x));
-    y = Math.max(46, Math.min(ch - 38, y));
-
-    peakBadgeEl.style.left = `${x}px`;
-    peakBadgeEl.style.top = `${y}px`;
-  }
-
-  function animate() {
-    requestAnimationFrame(animate);
-    if (!booted) return;
-
-    rawProgress = computeProgress();
-    smoothedProgress += (rawProgress - smoothedProgress) * 0.16;
-    const eased = easeInOut(smoothedProgress);
-
-    const overhead = overheadVectors();
-    const front = frontVectors();
-    camera.position.lerpVectors(overhead.pos, front.pos, eased);
-    const target = overhead.target.clone().lerp(front.target, eased);
-    camera.lookAt(target);
-
-    buildings.forEach((mesh) => {
-      const u = mesh.userData;
-      const frontToBack = (DAYS_PER_WEEK - 1 - u.day) / DAYS_PER_WEEK;
-      const weekOrder = u.week / WEEKS;
-      const delay = (frontToBack * 0.4 + weekOrder * 0.6) * 0.55;
-      const localT = Math.max(0, Math.min(1, (smoothedProgress - delay) / 0.45));
-      mesh.scale.y = Math.max(0.001, u.targetHeight * easeInOut(localT));
-    });
-
-    const badgeOpacity = Math.max(0, Math.min(1, (smoothedProgress - 0.82) / 0.16));
-    peakRingMat.opacity = badgeOpacity * 0.85;
-    updatePeakBadge(badgeOpacity);
-
-    renderer.render(scene, camera);
-  }
-
-  /* ---------------------------------------------------------------------
-   * 6. Resize
-   * ------------------------------------------------------------------- */
-  function handleResize() {
-    const w = viewport.clientWidth, h = viewport.clientHeight;
-    if (w === 0 || h === 0) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-  }
-
-  window.addEventListener("resize", handleResize);
-  if (window.ResizeObserver) new ResizeObserver(handleResize).observe(viewport);
-
-  /* ---------------------------------------------------------------------
-   * 7. Boot — fetch the real snapshot once the card is near the viewport
-   * ------------------------------------------------------------------- */
-  function boot() {
-    fetch("assets/data/github-contributions.json")
-      .then((r) => r.json())
-      .then((data) => {
-        WEEKS = data.weeks;
-        buildCity(data.days);
-
-        statTotalEl.textContent = data.total.toLocaleString();
-        peakDescEl.textContent = `its biggest day was ${data.peak.commits} commits, on ${data.peak.label}.`;
-        peakAmtEl.textContent = `${data.peak.commits} commits`;
-        peakDateEl.textContent = data.peak.label;
-
-        booted = true;
-      })
-      .catch(() => {
-        peakDescEl.textContent = "activity data is temporarily unavailable.";
+    ctx.clearRect(0, 0, size.w, size.h);
+    shapes = [];
+    const focus = hover || selected;
+    for (const b of boxes) {
+      const isPeak = b.d === peak;
+      const base = isPeak && t > 0.4 ? palette.peak : palette.heat[b.d.level] || palette.heat[0];
+      const lift = focus === b.d ? 0.35 : 0;
+      const faces = b.faces.map((f) => f.map(([px, py]) => [ox + px * scale, oy + py * scale]));
+      const shade = [0.64, 0.82, 1];
+      faces.forEach((face, i) => {
+        if (i < 2 && b.y < 0.02) return;
+        ctx.beginPath();
+        face.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+        ctx.fillStyle = paint(base, shade[i], lift);
+        ctx.fill();
+        // A hairline of the same colour closes the seams between faces.
+        ctx.lineWidth = 0.6;
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.stroke();
       });
+      if (focus === b.d) {
+        ctx.beginPath();
+        faces[2].forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = palette.ink;
+        ctx.stroke();
+      }
+      shapes.push({ d: b.d, faces });
+    }
+
+    drawMonths(project, ox, oy, scale, t);
+    placeTip();
   }
 
-  requestAnimationFrame(animate);
-
-  if (window.IntersectionObserver) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) { boot(); io.disconnect(); }
-      },
-      { rootMargin: "400px 0px 400px 0px" }
-    );
-    io.observe(root);
-  } else {
-    boot();
+  /* Month names along the front edge, fading out as the view turns away from flat. */
+  function drawMonths(project, ox, oy, scale, t) {
+    const alpha = Math.max(0, 1 - t * 2.2);
+    if (alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = palette.ink2;
+    ctx.font = '500 11px ' + palette.font;
+    ctx.textAlign = 'left';
+    let lastX = -Infinity;
+    for (const m of dates) {
+      const [px, py] = project(m.week - (weeks - 1) / 2 - CELL / 2, -3 - CELL / 2, 0);
+      const x = ox + px * scale;
+      if (x - lastX < 34 || x > size.w - 24) continue;
+      ctx.fillText(m.name, x, oy + py * scale - 8);
+      lastX = x;
+    }
+    ctx.restore();
   }
+
+  function placeTip() {
+    const d = hover || selected;
+    const shape = d && shapes.find((s) => s.d === d);
+    if (!shape || drag) { tip.hidden = true; return; }
+    const top = shape.faces[2];
+    const x = top.reduce((a, p) => a + p[0], 0) / 4;
+    const y = Math.min(...top.map((p) => p[1]));
+    tip.textContent = (d.commits || 'No') + (d.commits === 1 ? ' contribution' : ' contributions') + ' · ' + fmtShort.format(new Date(d.date + 'T00:00:00Z'));
+    tip.hidden = false;
+    const half = tip.offsetWidth / 2;
+    tip.style.left = Math.min(size.w - half - 8, Math.max(half + 8, x)) + 'px';
+    tip.style.top = Math.max(tip.offsetHeight + 6, y - 8) + 'px';
+  }
+
+  /* ---------- Loop: runs only while something moves ---------- */
+  function request() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    const dt = last ? (now - last) / 1000 : 1 / 60;
+    last = now;
+    const moving = [rise, turn, intro].map((s) => s.step(dt)).some(Boolean);
+    draw();
+    if (moving) request(); else last = 0;
+  }
+
+  /* ---------- Interaction ---------- */
+  const inside = (pt, poly) => {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      if ((yi > pt.y) !== (yj > pt.y) && pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  function pick(e) {
+    const r = canvas.getBoundingClientRect();
+    const pt = { x: e.clientX - r.left, y: e.clientY - r.top };
+    for (let i = shapes.length - 1; i >= 0; i--) {
+      if (shapes[i].faces.some((f) => inside(pt, f))) return shapes[i].d;
+    }
+    return null;
+  }
+  function select(d, announce) {
+    selected = d;
+    readout.textContent = d ? describe(d) : '';
+    if (d && announce) live.textContent = describe(d);
+    request();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, from: turn.value, moved: false, trail: [[performance.now(), e.clientX]] };
+    turn.set(turn.value);
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (drag) {
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 8) drag.moved = true;
+      if (drag.moved && rise.target === 1) {
+        let v = drag.from + dx / 380;
+        const over = Math.abs(v) - YAW_LIMIT;
+        if (over > 0) v = Math.sign(v) * (YAW_LIMIT + M.rubberband(over, 0.5));
+        turn.set(v);
+        drag.trail.push([performance.now(), e.clientX]);
+        if (drag.trail.length > 6) drag.trail.shift();
+        canvas.classList.add('is-dragging');
+        request();
+        return;
+      }
+    }
+    if (e.pointerType !== 'touch') {
+      const d = pick(e);
+      if (d !== hover) { hover = d; request(); }
+    }
+  });
+  function release(e) {
+    if (!drag) return;
+    const { moved, trail } = drag;
+    drag = null;
+    canvas.classList.remove('is-dragging');
+    if (!moved) { if (e.type === 'pointerup') select(pick(e), true); return; }
+    if (rise.target === 1) {
+      const [t0, x0] = trail[0];
+      const [t1, x1] = trail[trail.length - 1];
+      const velocity = performance.now() - t1 < 80 && t1 > t0 ? ((x1 - x0) / (t1 - t0)) * 1000 : 0;
+      const rest = turn.value + M.project(velocity, 0.99) / 380;
+      turn.to(Math.min(YAW_LIMIT, Math.max(-YAW_LIMIT, rest)), velocity / 380);
+    }
+    request();
+  }
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('pointerleave', () => { if (hover) { hover = null; request(); } });
+
+  canvas.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (e.key === 'Escape') { hover = null; select(null); return; }
+    if (!step && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    const at = selected ? days.indexOf(selected) : days.length - 1;
+    let next = selected ? at + step : at;
+    if (e.key === 'Home') next = 0;
+    if (e.key === 'End') next = days.length - 1;
+    hover = null;
+    select(days[Math.min(days.length - 1, Math.max(0, next))], true);
+  });
+  canvas.addEventListener('blur', () => select(null));
+
+  function setView(view) {
+    viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    root.dataset.view = view;
+    const target = view === 'skyline' ? 1 : 0;
+    if (M.reduced()) { rise.set(target); turn.set(0); intro.set(1); } else { rise.to(target); if (!target) turn.to(0); }
+    request();
+  }
+  viewButtons.forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+
+  new MutationObserver(() => { palette = null; request(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { palette = null; request(); });
+  if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas);
+  else window.addEventListener('resize', resize);
+
+  /* ---------- Numbers ---------- */
+  function summarise(data) {
+    let active = 0; let run = 0; let longest = 0;
+    for (const d of all) {
+      if (d.commits > 0) { active += 1; run += 1; longest = Math.max(longest, run); } else run = 0;
+    }
+    $('stat-total').textContent = data.total.toLocaleString('en-GB');
+    $('stat-active').textContent = active.toLocaleString('en-GB');
+    $('stat-streak').textContent = longest + (longest === 1 ? ' day' : ' days');
+    $('stat-peak').textContent = busiest.commits.toLocaleString('en-GB');
+    $('stat-peak-date').textContent = 'Busiest day, ' + data.peak.label;
+    const taken = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    $('activity-snapshot').textContent = 'Snapshot taken ' + taken.format(new Date(data.fetchedAt + 'T00:00:00Z')) + '.';
+    canvas.setAttribute('aria-label', data.total + ' contributions in a year; ' + active + ' active days; busiest day ' + data.peak.label +
+      ' with ' + busiest.commits + '. Use the arrow keys to read each day.');
+  }
+
+  function monthStarts() {
+    const name = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
+    return days.filter((d) => d.date.endsWith('-01')).map((d) => ({ week: d.week, name: name.format(new Date(d.date + 'T00:00:00Z')) }));
+  }
+
+  /* Rise once, the first time the card is properly on screen. */
+  function arrive() {
+    resize();
+    if (M.reduced()) { setView('skyline'); return; }
+    intro.set(0);
+    intro.to(1);
+    setView('skyline');
+  }
+
+  fetch('assets/data/github-contributions.json')
+    .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+    .then((data) => {
+      all = data.days;
+      year = data.weeks;
+      weeks = 0;
+      busiest = all.reduce((a, d) => (d.commits > a.commits ? d : a), all[0]);
+      summarise(data);
+      root.classList.add('is-ready');
+      resize();
+      if (!('IntersectionObserver' in window)) { arrive(); return; }
+      const io = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) { io.disconnect(); setTimeout(arrive, 250); }
+      }, { threshold: 0.55 });
+      io.observe(stage);
+    })
+    .catch(() => {
+      root.classList.add('is-failed');
+      readout.textContent = 'Activity data is unavailable right now. You can still see it on GitHub.';
+    });
 })();

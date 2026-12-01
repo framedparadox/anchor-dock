@@ -1,65 +1,136 @@
-/* Light / dark theme layer. Loaded after site.css; remaps its tokens. */
-html[data-theme="light"] {
+/* Light and dark. Every colour a component needs is a token defined here, so
+   components never carry their own per-theme overrides. Loaded after site.css.
+   The dark set appears twice on purpose: once for the visitor's explicit choice
+   (data-theme, set by theme.js) and once for the system setting without scripts. */
+
+:root {
   color-scheme: light;
-  --night: #fbfbfd;
-  --night-2: #f5f5f7;
-  --night-card: #ffffff;
-  --night-ink: #1d1d1f;
-  --night-ink-2: #6e6e73;
-  --night-hairline: #d2d2d7;
-  --link-night: #0066cc;
+
+  /* Surfaces */
+  --paper: #fbfbfd;
+  --paper-2: #f5f5f7;
+  --card: #ffffff;
+  --fill: rgba(0, 0, 0, 0.05);
+  --fill-2: rgba(0, 0, 0, 0.09);
+  --thumb: #ffffff;
+  --wash: #dfe6ee;
+
+  /* Text and lines */
+  --ink: #1d1d1f;
+  --ink-body: #333336;
+  --ink-2: #6e6e73;
+  --ink-3: #707075;
+  --hairline: #d2d2d7;
+  --hairline-soft: rgba(0, 0, 0, 0.08);
+  --link: #0066cc;
+  --ok: #0f8a72;
+  --warn: #b25000;
+
+  /* Materials and depth */
+  --material: rgba(251, 251, 253, 0.72);
+  --material-thick: rgba(255, 255, 255, 0.78);
+  --material-edge: rgba(255, 255, 255, 0.7);
+  --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.03), 0 12px 40px -20px rgba(0, 0, 0, 0.16);
+  --shadow-raised: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 24px 60px -24px rgba(0, 0, 0, 0.26);
+
+  /* Keycaps */
+  --key-top: #ffffff;
+  --key-bottom: #ededf1;
+  --key-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 -3px 0 rgba(0, 0, 0, 0.08) inset, 0 8px 18px -6px rgba(0, 0, 0, 0.22);
+  --key-shadow-down: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 -1px 0 rgba(0, 0, 0, 0.1) inset, 0 3px 8px -4px rgba(0, 0, 0, 0.2);
+
+  /* Illustrated desktop in the magnification demo */
+  --scene-a: #9fc2e8;
+  --scene-b: #c8d7ea;
+  --scene-c: #5a7fae;
+  --scene-base: #b8c7d9;
+
+  /* Activity ramp (About) */
+  --heat-0: #e8e8ed;
+  --heat-1: #bcdcff;
+  --heat-2: #7dbbff;
+  --heat-3: #2f8ff5;
+  --heat-4: #0a5cc2;
 }
-html[data-theme="dark"] {
+
+:root[data-theme="dark"] {
   color-scheme: dark;
   --paper: #000000;
-  --paper-2: #1c1c1e;
+  --paper-2: #101012;
+  --card: #1c1c1e;
+  --fill: rgba(255, 255, 255, 0.08);
+  --fill-2: rgba(255, 255, 255, 0.14);
+  --thumb: #48484a;
+  --wash: #26262a;
   --ink: #f5f5f7;
+  --ink-body: #d6d6db;
   --ink-2: #a1a1a6;
-  --ink-3: #86868b;
+  --ink-3: #8e8e93;
   --hairline: #38383a;
+  --hairline-soft: rgba(255, 255, 255, 0.1);
   --link: #2997ff;
+  --ok: #30d5b5;
+  --warn: #ff9f0a;
+  --material: rgba(22, 22, 23, 0.72);
+  --material-thick: rgba(38, 38, 40, 0.76);
+  --material-edge: rgba(255, 255, 255, 0.12);
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+  --key-top: #3a3a3e;
+  --key-bottom: #2a2a2d;
+  --key-shadow: 0 1px 0 rgba(255, 255, 255, 0.15) inset, 0 -3px 0 rgba(0, 0, 0, 0.45) inset, 0 10px 24px rgba(0, 0, 0, 0.5);
+  --key-shadow-down: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 -1px 0 rgba(0, 0, 0, 0.45) inset, 0 4px 10px rgba(0, 0, 0, 0.5);
+  --scene-a: #24456f;
+  --scene-b: #1d3050;
+  --scene-c: #16335c;
+  --scene-base: #0e1726;
+  --heat-0: #2c2c2e;
+  --heat-1: #0f3f73;
+  --heat-2: #0b62bd;
+  --heat-3: #2a93fa;
+  --heat-4: #85caff;
 }
-html[data-theme="dark"] .nav, html[data-theme="dark"] .nav.is-light {
-  background: rgba(22,22,23,.8); color: #f5f5f7; border-bottom-color: rgba(255,255,255,.1);
-}
-html[data-theme="light"] .nav, html[data-theme="light"] .nav.is-light {
-  background: rgba(251,251,253,.8); color: #1d1d1f; border-bottom-color: rgba(0,0,0,.08);
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --paper: #000000; --paper-2: #101012; --card: #1c1c1e;
+    --fill: rgba(255, 255, 255, 0.08); --fill-2: rgba(255, 255, 255, 0.14); --thumb: #48484a; --wash: #26262a;
+    --ink: #f5f5f7; --ink-body: #d6d6db; --ink-2: #a1a1a6; --ink-3: #8e8e93;
+    --hairline: #38383a; --hairline-soft: rgba(255, 255, 255, 0.1); --link: #2997ff; --ok: #30d5b5; --warn: #ff9f0a;
+    --material: rgba(22, 22, 23, 0.72); --material-thick: rgba(38, 38, 40, 0.76); --material-edge: rgba(255, 255, 255, 0.12);
+    --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06);
+    --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+    --key-top: #3a3a3e; --key-bottom: #2a2a2d;
+    --key-shadow: 0 1px 0 rgba(255, 255, 255, 0.15) inset, 0 -3px 0 rgba(0, 0, 0, 0.45) inset, 0 10px 24px rgba(0, 0, 0, 0.5);
+    --key-shadow-down: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 -1px 0 rgba(0, 0, 0, 0.45) inset, 0 4px 10px rgba(0, 0, 0, 0.5);
+    --scene-a: #24456f; --scene-b: #1d3050; --scene-c: #16335c; --scene-base: #0e1726;
+    --heat-0: #2c2c2e; --heat-1: #0f3f73; --heat-2: #0b62bd; --heat-3: #2a93fa; --heat-4: #85caff;
+  }
 }
 
 /* ---- Toggle button -------------------------------------------------------- */
 .theme-toggle {
   flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  margin-left: 4px; border: 0; border-radius: 50%; background: transparent; color: inherit;
-  cursor: pointer; opacity: .8; transition: opacity .2s, background-color .2s;
+  border: 0; border-radius: 50%; background: transparent; color: inherit;
+  cursor: pointer; opacity: .8; transition: opacity .2s, background-color .2s, transform .1s ease-out;
 }
-.theme-toggle:hover { opacity: 1; background: rgba(128,128,128,.18); }
+.theme-toggle:hover { opacity: 1; background: var(--fill-2); }
+.theme-toggle:active { transform: scale(0.9); }
 .theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.theme-toggle .i-moon { display: none; }
-html[data-theme="light"] .theme-toggle .i-sun { display: none; }
-html[data-theme="light"] .theme-toggle .i-moon { display: block; }
-html[data-theme="dark"] .theme-toggle .i-sun { display: block; }
-@media (max-width: 860px) { .theme-toggle { margin-left: auto; } .theme-toggle + .nav-toggle, .theme-toggle + .nav__toggle { margin-left: 0; } }
+.theme-toggle .i-moon { display: block; }
+.theme-toggle .i-sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .i-sun { display: block; }
+:root[data-theme="dark"] .theme-toggle .i-moon { display: none; }
 
+/* The theme change cross-fades instead of flashing. */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 0.35s; }
 
-/* ---- Anchor-specific fixes ------------------------------------------------ */
-/* Cards that are always dark keep light text in light mode. */
-html[data-theme="light"] .tile--glass,
-html[data-theme="light"] .tile--private {
-  --night-ink: #f5f5f7; --night-ink-2: #a1a1a6; color: #f5f5f7;
+/* ---- Accessibility preferences -------------------------------------------- */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --material: var(--paper); --material-thick: var(--card); }
 }
-html[data-theme="dark"] .statement .w { color: rgba(245, 245, 247, var(--lit, 0.16)); }
-html[data-theme="dark"] .statement .w.hl { color: rgba(41, 151, 255, var(--lit, 0.16)); }
-html[data-theme="dark"] .chips li,
-html[data-theme="dark"] .closer__tab[aria-selected="true"],
-html[data-theme="dark"] .get__card { background: #2c2c2e; color: #f5f5f7; box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset; }
-html[data-theme="dark"] .closer__tabs { background: rgba(255,255,255,.08); }
-html[data-theme="dark"] .get__card ol li::before { background: #f5f5f7; color: #000; }
-html[data-theme="dark"] .get__card li { border-top-color: rgba(255,255,255,.1); }
-html[data-theme="dark"] .get__card code,
-html[data-theme="dark"] .spec__body code,
-html[data-theme="dark"] .faq__a code,
-html[data-theme="dark"] .doc code { background: rgba(255,255,255,.1); }
-html[data-theme="dark"] .get__badge--grey { background: rgba(255,255,255,.1); }
-html[data-theme="dark"] .skip-link { background: #2c2c2e; color: #fff; }
-html[data-theme="dark"] .compare__head { background: rgba(28,28,30,.92); }
-html[data-theme="light"] .cheat__keys kbd { background: #ececf0; color: #1d1d1f; box-shadow: 0 -2px 0 rgba(0,0,0,.12) inset, 0 1px 0 #fff inset; }
+@media (prefers-contrast: more) {
+  :root { --material: var(--paper); --material-thick: var(--card); --ink-2: var(--ink); --ink-3: var(--ink); --hairline: currentColor; --hairline-soft: currentColor; }
+}

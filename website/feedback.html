@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Feedback — Anchor</title>
   <meta name="description" content="Send suggestions, feedback, or praise for Anchor. Include your email if you'd like a reply.">
-  <meta name="theme-color" content="#0d0f14">
+  <meta name="theme-color" content="#fbfbfd">
   <link rel="canonical" href="https://www.anchordock-app.com/feedback.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Anchor">
@@ -18,36 +18,18 @@
   <meta name="twitter:description" content="Send suggestions, feedback, or praise for Anchor. Include your email if you'd like a reply.">
   <meta name="twitter:image" content="https://www.anchordock-app.com/assets/img/og.jpg">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/img/icon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/theme.css">
   <script src="assets/js/theme.js"></script>
-  <style>
-    .feedback-wrap { max-width: 760px; margin: 0 auto; }
-    .feedback-form { display: grid; gap: 1rem; }
-    .feedback-form label { display: grid; gap: 0.5rem; font-weight: 600; }
-    .feedback-form input,
-    .feedback-form select,
-    .feedback-form textarea {
-      width: 100%;
-      border-radius: 14px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(255,255,255,0.04);
-      color: inherit;
-      font: inherit;
-      padding: 0.85rem 1rem;
-      box-sizing: border-box;
-    }
-    .feedback-form textarea { min-height: 180px; resize: vertical; }
-    .feedback-form .muted { color: var(--night-ink-2, #9aa6b2); font-size: 0.92rem; }
-    .feedback-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
-    .feedback-card { border: 1px solid rgba(148,163,184,0.2); border-radius: 18px; padding: 1rem; background: rgba(255,255,255,0.02); }
-    .feedback-card h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
-    .feedback-card p { margin: 0; color: var(--night-ink-2); }
-  </style>
 </head>
 <body>
-<header class="nav is-light" id="nav">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
   <div class="wrap-wide nav__inner">
     <a class="nav__brand" href="index.html" aria-label="Anchor home">
       <img src="assets/img/icon-180.png" alt="" width="26" height="26">
@@ -57,10 +39,13 @@
       <ul class="nav__links" id="nav-links">
         <li><a href="index.html#highlights">Highlights</a></li>
         <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#privacy">Privacy</a></li>
+        <li><a href="index.html#specs">Tech Specs</a></li>
+        <li><a href="index.html#faq">FAQ</a></li>
         <li><a href="changelog.html">Changelog</a></li>
         <li><a href="feedback.html" aria-current="page">Feedback</a></li>
         <li><a href="apps.html">More Apps</a></li>
-        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="about.html">About</a></li>
         <li><a href="https://github.com/framedparadox/anchor-dock">GitHub</a></li>
       </ul>
     </nav>
@@ -74,77 +59,114 @@
 <main id="main">
   <header class="doc-hero">
     <div class="wrap">
-      <p class="eyebrow">Anchor Dock</p>
-      <h1 class="headline headline--md">Feedback</h1>
-      <p class="lede">Suggestions, bug notes, and praise are all welcome. If you want a reply, add your email.</p>
+      <p class="eyebrow">Anchor for Windows</p>
+      <h1 class="headline headline--md">Tell us what you think.</h1>
+      <p class="lede">Ideas, rough edges and kind words are all welcome. Your own mail app sends the message.</p>
     </div>
   </header>
 
-  <article class="doc feedback-wrap">
-    <div class="doc-callout">
-      <p>Use the form below to send your feedback by email. Your mail app will open with the message ready to send.</p>
-    </div>
+  <div class="feedback">
+    <form id="feedback-form" action="mailto:hello@anchordock-app.com" method="post" enctype="text/plain">
+      <div class="segmented" role="radiogroup" aria-label="Type of message">
+        <label class="segmented__item"><input type="radio" name="Type" value="Suggestion" checked> Suggestion</label>
+        <label class="segmented__item"><input type="radio" name="Type" value="Feedback"> Feedback</label>
+        <label class="segmented__item"><input type="radio" name="Type" value="Praise"> Praise</label>
+      </div>
 
-    <form class="feedback-form" action="mailto:hello@anchodock-app.com" method="post" enctype="text/plain">
-      <label>
-        Name
-        <input type="text" name="Name" placeholder="Your name (optional)">
-      </label>
+      <div class="field-group">
+        <div class="field">
+          <label for="fb-name">Name</label>
+          <input id="fb-name" type="text" name="Name" autocomplete="name" placeholder="Optional">
+        </div>
+        <div class="field">
+          <label for="fb-email">Email</label>
+          <input id="fb-email" type="email" name="Email" autocomplete="email" placeholder="Optional, if you'd like a reply">
+        </div>
+      </div>
+      <p class="feedback__error" id="fb-email-error" hidden>That email address looks incomplete.</p>
 
-      <label>
-        Email
-        <input type="email" name="Email" placeholder="you@example.com (optional)">
-      </label>
+      <div class="field-group">
+        <div class="field field--stack">
+          <label for="fb-message">Message</label>
+          <textarea id="fb-message" name="Message" required placeholder="What would you like us to know?"></textarea>
+        </div>
+      </div>
+      <p class="feedback__error" id="fb-message-error" hidden>Write a message first.</p>
 
-      <label>
-        Type
-        <select name="Type">
-          <option value="Suggestion">Suggestion</option>
-          <option value="Feedback">Feedback</option>
-          <option value="Praise">Praise</option>
-        </select>
-      </label>
-
-      <label>
-        Message
-        <textarea name="Message" placeholder="Tell us what you like, what you'd improve, or what bug or idea you'd like to share."></textarea>
-      </label>
-
-      <button class="btn" type="submit">Send feedback</button>
-      <p class="muted">If your device has no default mail app, copy the message and send it to hello@anchodock-app.com.</p>
+      <div class="feedback__actions">
+        <button class="btn" type="submit">Open in mail app</button>
+        <button class="btn btn--quiet" type="button" id="fb-copy" hidden>Copy message</button>
+      </div>
+      <p class="feedback__status" id="fb-status" role="status"></p>
+      <p class="feedback__note">No mail app? Send your message to <a href="mailto:hello@anchordock-app.com">hello@anchordock-app.com</a>. This website sends and stores nothing.</p>
     </form>
 
-    <div class="feedback-grid">
-      <div class="feedback-card">
-        <h3>Suggestions</h3>
-        <p>Share ideas for new features, workflow improvements, or quality-of-life tweaks.</p>
-      </div>
-      <div class="feedback-card">
-        <h3>Feedback</h3>
-        <p>Tell us about friction, pauses, rough edges, or places where the dock could feel smoother.</p>
-      </div>
-      <div class="feedback-card">
-        <h3>Praise</h3>
-        <p>We love hearing what people find useful, beautiful, or worth keeping in their workflow.</p>
-      </div>
+    <div class="feedback__other">
+      <p>Found a bug? An issue on GitHub is the quickest way to get it fixed.</p>
+      <a class="more" href="https://github.com/framedparadox/anchor-dock/issues">Report it on GitHub</a>
     </div>
-  </article>
+  </div>
 </main>
 
 <footer class="footer">
   <div class="wrap-wide">
+    <div class="footer__notes">
+      <p>Windows, Microsoft Store and the Microsoft logo are trademarks of the Microsoft group of companies. Anchor is an independent project and is not affiliated with or endorsed by Microsoft.</p>
+    </div>
+
+    <div class="footer__cols">
+      <div>
+        <h2>Anchor</h2>
+        <ul>
+          <li><a href="index.html#highlights">Highlights</a></li>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#compare">Anchor vs. taskbar</a></li>
+          <li><a href="index.html#specs">Tech Specs</a></li>
+          <li><a href="index.html#how">How to use it</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Get it</h2>
+        <ul>
+          <li><a href="https://apps.microsoft.com/detail/9nlp5cwmkdj0">Microsoft Store</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock/releases/latest">Latest release</a></li>
+          <li><a href="changelog.html">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Support</h2>
+        <ul>
+          <li><a href="index.html#faq">FAQ</a></li>
+          <li><a href="feedback.html" aria-current="page">Feedback</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock/issues">Report a bug</a></li>
+          <li><a href="https://github.com/sponsors/ajaykontham">Sponsor the project</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>More</h2>
+        <ul>
+          <li><a href="about.html">About the developer</a></li>
+          <li><a href="apps.html">More Apps</a></li>
+          <li><a href="about.html#arcade">Arcade</a></li>
+          <li><a href="about.html#asset-library">Asset library</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock">Source code</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock#contributing">Contributing</a></li>
+        </ul>
+      </div>
+    </div>
+
     <div class="footer__legal">
-      <p style="margin:0">Copyright © 2026 Ajay Kontham.</p>
+      <p>Copyright © 2026 Ajay Kontham. Released under the MIT License.</p>
       <nav aria-label="Legal">
-        <a href="index.html">Home</a>
         <a href="privacy.html">Privacy Policy</a>
-        <a href="changelog.html">Changelog</a>
-        <a href="apps.html">More Apps</a>
+        <a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">License</a>
+        <a href="https://github.com/framedparadox/anchor-dock">GitHub</a>
       </nav>
     </div>
   </div>
 </footer>
 
 <script src="assets/js/site.js" defer></script>
+<script src="assets/js/feedback.js" defer></script>
 </body>
 </html>

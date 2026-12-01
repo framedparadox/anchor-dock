@@ -5,4 +5,10 @@
   <url><loc>https://www.anchordock-app.com/changelog.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://www.anchordock-app.com/feedback.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://www.anchordock-app.com/apps.html</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.anchordock-app.com/about.html</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://www.anchordock-app.com/games/echo-dive.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://www.anchordock-app.com/games/ghost-loop.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://www.anchordock-app.com/games/cipher-rings.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://www.anchordock-app.com/games/anchor-swing.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://www.anchordock-app.com/games/mirror-twins.html</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
 </urlset>

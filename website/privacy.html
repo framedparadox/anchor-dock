@@ -25,11 +25,10 @@
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/theme.css">
   <script src="assets/js/theme.js"></script>
-  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="nav is-light" id="nav">
+<header class="nav" id="nav">
   <div class="wrap-wide nav__inner">
     <a class="nav__brand" href="index.html" aria-label="Anchor home">
       <img src="assets/img/icon-180.png" alt="" width="26" height="26">
@@ -41,10 +40,11 @@
         <li><a href="index.html#features">Features</a></li>
         <li><a href="index.html#privacy">Privacy</a></li>
         <li><a href="index.html#specs">Tech Specs</a></li>
+        <li><a href="index.html#faq">FAQ</a></li>
         <li><a href="changelog.html">Changelog</a></li>
         <li><a href="feedback.html">Feedback</a></li>
         <li><a href="apps.html">More Apps</a></li>
-        <li><a href="index.html#faq">FAQ</a></li>
+        <li><a href="about.html">About</a></li>
         <li><a href="https://github.com/framedparadox/anchor-dock">GitHub</a></li>
       </ul>
     </nav>
@@ -77,7 +77,7 @@
 
     <h2 id="stored">2. Data the app stores on your device</h2>
     <p>Everything Anchor Dock saves stays on your own PC, in your own user profile. Nothing in this list leaves your device.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Data stored on your device">
       <table>
         <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Why</th></tr></thead>
         <tbody>
@@ -119,7 +119,7 @@
       <li><strong>Source code:</strong> <a href="https://github.com/framedparadox/anchor-dock">github.com/framedparadox/anchor-dock</a></li>
     </ul>
 
-    <p style="margin-top:48px;font-size:14px;color:var(--ink-2)"><em>Anchor Dock is free and open source software released under the <a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">MIT License</a>. This policy covers the app as distributed by the publisher named above; a third party redistributing a modified build is responsible for its own privacy practices.</em></p>
+    <p class="doc-footnote"><em>Anchor Dock is free and open source software released under the <a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">MIT License</a>. This policy covers the app as distributed by the publisher named above; a third party redistributing a modified build is responsible for its own privacy practices.</em></p>
   </article>
 </main>
 <footer class="footer">
@@ -138,6 +138,7 @@
           <li><a href="index.html#features">Features</a></li>
           <li><a href="index.html#compare">Anchor vs. taskbar</a></li>
           <li><a href="index.html#specs">Tech Specs</a></li>
+          <li><a href="index.html#how">How to use it</a></li>
         </ul>
       </div>
       <div>
@@ -145,33 +146,33 @@
         <ul>
           <li><a href="https://apps.microsoft.com/detail/9nlp5cwmkdj0">Microsoft Store</a></li>
           <li><a href="https://github.com/framedparadox/anchor-dock/releases/latest">Latest release</a></li>
-          <li><a href="https://github.com/framedparadox/anchor-dock/blob/main/CHANGELOG.md">Changelog</a></li>
-          <li><a href="index.html#how">How to use it</a></li>
+          <li><a href="changelog.html">Changelog</a></li>
         </ul>
       </div>
       <div>
         <h2>Support</h2>
         <ul>
           <li><a href="index.html#faq">FAQ</a></li>
+          <li><a href="feedback.html">Feedback</a></li>
           <li><a href="https://github.com/framedparadox/anchor-dock/issues">Report a bug</a></li>
-          <li><a href="https://github.com/framedparadox/anchor-dock/issues">Request a feature</a></li>
           <li><a href="https://github.com/sponsors/ajaykontham">Sponsor the project</a></li>
-          <li><a href="apps.html">More Apps</a></li>
         </ul>
       </div>
       <div>
-        <h2>Open source</h2>
+        <h2>More</h2>
         <ul>
+          <li><a href="about.html">About the developer</a></li>
+          <li><a href="apps.html">More Apps</a></li>
+          <li><a href="about.html#arcade">Arcade</a></li>
+          <li><a href="about.html#asset-library">Asset library</a></li>
           <li><a href="https://github.com/framedparadox/anchor-dock">Source code</a></li>
           <li><a href="https://github.com/framedparadox/anchor-dock#contributing">Contributing</a></li>
-          <li><a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">MIT License</a></li>
-          <li><a href="https://github.com/ajaykontham">Ajay Kontham on GitHub</a></li>
         </ul>
       </div>
     </div>
 
     <div class="footer__legal">
-      <p style="margin:0">Copyright © 2026 Ajay Kontham. Released under the MIT License.</p>
+      <p>Copyright © 2026 Ajay Kontham. Released under the MIT License.</p>
       <nav aria-label="Legal">
         <a href="privacy.html" aria-current="page">Privacy Policy</a>
         <a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">License</a>
