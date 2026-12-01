@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cipher Rings — Anchor Arcade</title>
+  <meta name="description" content="Line up every notch at the top, where turning one ring can drag another with it. A free browser game. No accounts, no tracking.">
+  <meta name="theme-color" content="#fbfbfd">
+  <link rel="canonical" href="https://www.anchordock-app.com/games/cipher-rings.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Anchor">
+  <meta property="og:title" content="Cipher Rings — Anchor Arcade">
+  <meta property="og:description" content="Line up every notch at the top, where turning one ring can drag another with it. A free browser game. No accounts, no tracking.">
+  <meta property="og:url" content="https://www.anchordock-app.com/games/cipher-rings.html">
+  <meta property="og:image" content="https://www.anchordock-app.com/assets/img/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cipher Rings — Anchor Arcade">
+  <meta name="twitter:description" content="Line up every notch at the top, where turning one ring can drag another with it. A free browser game. No accounts, no tracking.">
+  <meta name="twitter:image" content="https://www.anchordock-app.com/assets/img/og.jpg">
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/img/icon-32.png">
+  <link rel="apple-touch-icon" href="../assets/img/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="stylesheet" href="../assets/css/arcade.css">
+  <script src="../assets/js/theme.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="wrap-wide nav__inner">
+    <a class="nav__brand" href="../index.html" aria-label="Anchor home">
+      <img src="../assets/img/icon-180.png" alt="" width="26" height="26">
+      Anchor
+    </a>
+    <nav aria-label="Primary">
+      <ul class="nav__links" id="nav-links">
+        <li><a href="../index.html#highlights">Highlights</a></li>
+        <li><a href="../index.html#features">Features</a></li>
+        <li><a href="../index.html#privacy">Privacy</a></li>
+        <li><a href="../index.html#specs">Tech Specs</a></li>
+        <li><a href="../index.html#faq">FAQ</a></li>
+        <li><a href="../changelog.html">Changelog</a></li>
+        <li><a href="../feedback.html">Feedback</a></li>
+        <li><a href="../apps.html">More Apps</a></li>
+        <li><a href="../about.html">About</a></li>
+        <li><a href="https://github.com/framedparadox/anchor-dock">GitHub</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn--small nav__cta" href="https://apps.microsoft.com/detail/9nlp5cwmkdj0">Download</a>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
+      <span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main id="main" class="arcade arcade--cipher">
+  <nav class="switcher-wrap" aria-label="Arcade games">
+    <div class="segmented switcher">
+      <a class="segmented__item" href="echo-dive.html">Echo Dive</a>
+      <a class="segmented__item" href="ghost-loop.html">Ghost Loop</a>
+      <a class="segmented__item" href="cipher-rings.html" aria-current="page">Cipher Rings</a>
+      <a class="segmented__item" href="anchor-swing.html">Anchor Swing</a>
+      <a class="segmented__item" href="mirror-twins.html">Mirror Twins</a>
+    </div>
+  </nav>
+
+  <header class="game-head">
+    <img src="../assets/img/games/cipher-rings.svg" alt="" width="64" height="64">
+    <div>
+      <h1>Cipher Rings</h1>
+      <p>Open the lock. Mind the linkage.</p>
+    </div>
+  </header>
+
+  <div class="game" style="--ratio: 1">
+    <noscript><p class="game__status">This game needs JavaScript.</p></noscript>
+    <div class="console" id="console">
+      <div class="console__bar">
+        <dl class="console__stats">
+          <div><dt>Lock</dt><dd id="s-lock">0</dd></div>
+          <div><dt>Moves</dt><dd id="s-moves">0</dd></div>
+          <div><dt>Shortest</dt><dd id="s-par">0</dd></div>
+        </dl>
+        <button class="icon-btn" type="button" id="sound" aria-label="Turn sound off" title="Turn sound off" aria-pressed="true"><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      </div>
+      <div class="console__stage">
+        <canvas id="board" width="560" height="560" tabindex="0" role="img" aria-label="Cipher Rings board: concentric rings, each with a numbered notch"></canvas>
+        <div class="overlay" id="overlay" role="group" aria-labelledby="ov-title" hidden>
+          <div class="overlay__card">
+            <img src="../assets/img/games/cipher-rings.svg" alt="" width="60" height="60">
+            <span class="overlay__badge" id="ov-badge" hidden></span>
+            <h2 id="ov-title"></h2>
+            <p id="ov-text"></p>
+            <dl class="overlay__stats" id="ov-stats" hidden></dl>
+            <button class="btn" type="button" id="ov-btn">Play</button>
+          </div>
+        </div>
+      </div>
+      <ul class="links" id="links" aria-label="How the rings are linked. Select a ring."></ul>
+      <div class="console__actions"><button class="btn btn--quiet" type="button" id="undo">Undo</button><button class="btn btn--quiet" type="button" id="hint">Hint</button><button class="btn btn--quiet" type="button" id="reset">Reset</button></div>
+    </div>
+    <p class="game__status" id="game-status" role="status" aria-live="polite"></p>
+  </div>
+
+  <section class="howto" aria-labelledby="how-title">
+    <h2 id="how-title">How to play</h2>
+    <ol>
+      <li><strong>Turn</strong>Drag a ring around, or tap its right half to turn it clockwise and its left half for anticlockwise.</li>
+      <li><strong>Watch the links</strong>A solid outline marks your ring and a dashed one marks the ring it drags. Keys: <kbd>↑</kbd><kbd>↓</kbd> choose, <kbd>←</kbd><kbd>→</kbd> turn.</li>
+      <li><strong>Unlock</strong>Bring every notch to the top. Match “Shortest” for a perfect solve. <kbd>Z</kbd> undoes, <kbd>R</kbd> resets, <kbd>H</kbd> hints.</li>
+    </ol>
+    <p>Best scores and the sound setting stay in this browser. Nothing is sent anywhere.</p>
+  </section>
+
+  <section class="more-games" aria-labelledby="more-title">
+    <h2 id="more-title">More in the Arcade</h2>
+    <ul>
+      <li><a href="echo-dive.html"><img src="../assets/img/games/echo-dive.svg" alt="" width="112" height="112" loading="lazy"><strong>Echo Dive</strong><span>Sonar maze</span></a></li>
+      <li><a href="ghost-loop.html"><img src="../assets/img/games/ghost-loop.svg" alt="" width="112" height="112" loading="lazy"><strong>Ghost Loop</strong><span>Arcade survival</span></a></li>
+      <li><a href="anchor-swing.html"><img src="../assets/img/games/anchor-swing.svg" alt="" width="112" height="112" loading="lazy"><strong>Anchor Swing</strong><span>Timing and physics</span></a></li>
+      <li><a href="mirror-twins.html"><img src="../assets/img/games/mirror-twins.svg" alt="" width="112" height="112" loading="lazy"><strong>Mirror Twins</strong><span>Two-body puzzle</span></a></li>
+    </ul>
+    <a class="more" href="../about.html#arcade">See the whole asset library</a>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap-wide">
+    <div class="footer__notes">
+      <p>Windows, Microsoft Store and the Microsoft logo are trademarks of the Microsoft group of companies. Anchor is an independent project and is not affiliated with or endorsed by Microsoft.</p>
+    </div>
+
+    <div class="footer__cols">
+      <div>
+        <h2>Anchor</h2>
+        <ul>
+          <li><a href="../index.html#highlights">Highlights</a></li>
+          <li><a href="../index.html#features">Features</a></li>
+          <li><a href="../index.html#compare">Anchor vs. taskbar</a></li>
+          <li><a href="../index.html#specs">Tech Specs</a></li>
+          <li><a href="../index.html#how">How to use it</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Get it</h2>
+        <ul>
+          <li><a href="https://apps.microsoft.com/detail/9nlp5cwmkdj0">Microsoft Store</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock/releases/latest">Latest release</a></li>
+          <li><a href="../changelog.html">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Support</h2>
+        <ul>
+          <li><a href="../index.html#faq">FAQ</a></li>
+          <li><a href="../feedback.html">Feedback</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock/issues">Report a bug</a></li>
+          <li><a href="https://github.com/sponsors/ajaykontham">Sponsor the project</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>More</h2>
+        <ul>
+          <li><a href="../about.html">About the developer</a></li>
+          <li><a href="../apps.html">More Apps</a></li>
+          <li><a href="../about.html#arcade">Arcade</a></li>
+          <li><a href="../about.html#asset-library">Asset library</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock">Source code</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock#contributing">Contributing</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer__legal">
+      <p>Copyright © 2026 Ajay Kontham. Released under the MIT License.</p>
+      <nav aria-label="Legal">
+        <a href="../privacy.html">Privacy Policy</a>
+        <a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">License</a>
+        <a href="https://github.com/framedparadox/anchor-dock">GitHub</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/js/site.js" defer></script>
+<script src="../assets/js/motion.js" defer></script>
+<script src="../assets/js/arcade/arcade.js" defer></script>
+<script src="../assets/js/arcade/cipher-rings.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>404 — Page not found — Anchor</title>
+  <meta name="description" content="The page you were looking for could not be found.">
+  <meta name="theme-color" content="#fbfbfd">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/icon-32.png">
+  <link rel="apple-touch-icon" href="/assets/img/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <script src="/assets/js/theme.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="wrap-wide nav__inner">
+    <a class="nav__brand" href="/index.html" aria-label="Anchor home">
+      <img src="/assets/img/icon-180.png" alt="" width="26" height="26">
+      Anchor
+    </a>
+    <nav aria-label="Primary">
+      <ul class="nav__links" id="nav-links">
+        <li><a href="/index.html#highlights">Highlights</a></li>
+        <li><a href="/index.html#features">Features</a></li>
+        <li><a href="/index.html#privacy">Privacy</a></li>
+        <li><a href="/index.html#specs">Tech Specs</a></li>
+        <li><a href="/index.html#faq">FAQ</a></li>
+        <li><a href="/changelog.html">Changelog</a></li>
+        <li><a href="/feedback.html">Feedback</a></li>
+        <li><a href="/apps.html">More Apps</a></li>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="https://github.com/framedparadox/anchor-dock">GitHub</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn--small nav__cta" href="https://apps.microsoft.com/detail/9nlp5cwmkdj0">Download</a>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
+      <span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main id="main" class="notfound">
+  <div>
+    <h1 class="headline"><span class="gradient-text">404</span></h1>
+    <p class="headline headline--sm">Page not found.</p>
+    <p class="lede">This one slipped its anchor. It may have moved, or the address has a typo.</p>
+    <p class="notfound__path" id="nf-path" hidden>Nothing at <code></code></p>
+    <div class="cta-row">
+      <a class="btn" href="/index.html">Back to home</a>
+      <a class="btn btn--ghost" href="/about.html#arcade">Play in the Arcade</a>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap-wide">
+    <div class="footer__notes">
+      <p>Windows, Microsoft Store and the Microsoft logo are trademarks of the Microsoft group of companies. Anchor is an independent project and is not affiliated with or endorsed by Microsoft.</p>
+    </div>
+
+    <div class="footer__cols">
+      <div>
+        <h2>Anchor</h2>
+        <ul>
+          <li><a href="/index.html#highlights">Highlights</a></li>
+          <li><a href="/index.html#features">Features</a></li>
+          <li><a href="/index.html#compare">Anchor vs. taskbar</a></li>
+          <li><a href="/index.html#specs">Tech Specs</a></li>
+          <li><a href="/index.html#how">How to use it</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Get it</h2>
+        <ul>
+          <li><a href="https://apps.microsoft.com/detail/9nlp5cwmkdj0">Microsoft Store</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock/releases/latest">Latest release</a></li>
+          <li><a href="/changelog.html">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Support</h2>
+        <ul>
+          <li><a href="/index.html#faq">FAQ</a></li>
+          <li><a href="/feedback.html">Feedback</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock/issues">Report a bug</a></li>
+          <li><a href="https://github.com/sponsors/ajaykontham">Sponsor the project</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>More</h2>
+        <ul>
+          <li><a href="/about.html">About the developer</a></li>
+          <li><a href="/apps.html">More Apps</a></li>
+          <li><a href="/about.html#arcade">Arcade</a></li>
+          <li><a href="/about.html#asset-library">Asset library</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock">Source code</a></li>
+          <li><a href="https://github.com/framedparadox/anchor-dock#contributing">Contributing</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer__legal">
+      <p>Copyright © 2026 Ajay Kontham. Released under the MIT License.</p>
+      <nav aria-label="Legal">
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">License</a>
+        <a href="https://github.com/framedparadox/anchor-dock">GitHub</a>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<script>
+  if (!/\/404(\.html)?$/.test(location.pathname)) {
+    var p = document.getElementById('nf-path');
+    p.querySelector('code').textContent = location.pathname;
+    p.hidden = false;
+  }
+</script>
+<script src="/assets/js/site.js" defer></script>
+</body>
+</html>

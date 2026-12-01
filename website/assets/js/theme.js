@@ -27,6 +27,11 @@
 
   apply(stored() || system());
 
+  /* Content that fades in on scroll starts hidden only while scripts are working.
+     If the main script fails to load, show everything. */
+  root.classList.add('js');
+  window.addEventListener('load', function () { if (!window.__siteReady) root.classList.remove('js'); });
+
   if (mq) {
     var onSystem = function () { if (!stored()) apply(system()); };
     if (mq.addEventListener) mq.addEventListener('change', onSystem);
@@ -35,7 +40,7 @@
 
   function mount() {
     if (document.querySelector('.theme-toggle')) return;
-    var inner = document.querySelector('.nav-inner, .nav__inner');
+    var inner = document.querySelector('.nav__inner');
     if (!inner) return;
     var btn = document.createElement('button');
     btn.type = 'button';
@@ -46,11 +51,13 @@
       '<svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9z"/></svg>';
     btn.addEventListener('click', function () {
       var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      try { localStorage.setItem(KEY, next); } catch (e) {}
-      apply(next);
+      try { localStorage.setItem(KEY, next); } catch (e) { /* storage blocked */ }
+      var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (document.startViewTransition && !calm) document.startViewTransition(function () { apply(next); });
+      else apply(next);
     });
-    var anchor = inner.querySelector('.nav-toggle, .nav__toggle');
-    (anchor ? anchor.parentNode : inner).insertBefore(btn, anchor);
+    var anchor = inner.querySelector('.nav__toggle');
+    inner.insertBefore(btn, anchor);
     apply(root.getAttribute('data-theme'));
   }
 

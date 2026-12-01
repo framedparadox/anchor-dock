@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>More from framedparadox — Anchor</title>
-  <meta name="description" content="More local-first tools from the developer of Anchor: Windows apps, VS Code extensions and MCP/CLI utilities. No accounts, no telemetry, free and open source.">
+  <meta name="description" content="More local-first tools from the developer of Anchor: Keystore Studio, Windows apps, VS Code extensions and MCP/CLI utilities. No accounts, no telemetry, free and open source.">
   <meta name="theme-color" content="#fbfbfd">
   <link rel="canonical" href="https://www.anchordock-app.com/apps.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Anchor">
   <meta property="og:title" content="More from framedparadox">
-  <meta property="og:description" content="More local-first tools from the developer of Anchor: Windows apps, VS Code extensions and MCP/CLI utilities.">
+  <meta property="og:description" content="More local-first tools from the developer of Anchor: Keystore Studio, Windows apps, VS Code extensions and MCP/CLI utilities.">
   <meta property="og:url" content="https://www.anchordock-app.com/apps.html">
   <meta property="og:image" content="https://www.anchordock-app.com/assets/img/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="More from framedparadox">
-  <meta name="twitter:description" content="More local-first tools from the developer of Anchor: Windows apps, VS Code extensions and MCP/CLI utilities.">
+  <meta name="twitter:description" content="More local-first tools from the developer of Anchor: Keystore Studio, Windows apps, VS Code extensions and MCP/CLI utilities.">
   <meta name="twitter:image" content="https://www.anchordock-app.com/assets/img/og.jpg">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/img/icon-32.png">
   <link rel="apple-touch-icon" href="assets/img/icon-180.png">
@@ -25,7 +25,6 @@
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/theme.css">
   <script src="assets/js/theme.js"></script>
-  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -43,7 +42,7 @@
   </defs>
 </svg>
 
-<header class="nav is-light" id="nav">
+<header class="nav" id="nav">
   <div class="wrap-wide nav__inner">
     <a class="nav__brand" href="index.html" aria-label="Anchor home">
       <img src="assets/img/icon-180.png" alt="" width="26" height="26">
@@ -55,10 +54,11 @@
         <li><a href="index.html#features">Features</a></li>
         <li><a href="index.html#privacy">Privacy</a></li>
         <li><a href="index.html#specs">Tech Specs</a></li>
+        <li><a href="index.html#faq">FAQ</a></li>
         <li><a href="changelog.html">Changelog</a></li>
         <li><a href="feedback.html">Feedback</a></li>
         <li><a href="apps.html" aria-current="page">More Apps</a></li>
-        <li><a href="index.html#faq">FAQ</a></li>
+        <li><a href="about.html">About</a></li>
         <li><a href="https://github.com/framedparadox/anchor-dock">GitHub</a></li>
       </ul>
     </nav>
@@ -72,13 +72,39 @@
 <main id="main">
   <header class="doc-hero">
     <div class="wrap">
-      <p class="eyebrow">Also by ʞɐ / ajaykontham</p>
+      <p class="eyebrow">Also by framedparadox</p>
       <h1 class="headline headline--md">More from the developer.</h1>
       <p class="lede">The same philosophy as Anchor, applied to a few other things: <strong>local-first, no accounts, no telemetry</strong>, free and open source.</p>
     </div>
   </header>
 
-  <section class="stage apps-section" aria-labelledby="apps-title">
+  <section class="stage stage--alt apps-section" id="desktop" aria-labelledby="desk-title">
+    <div class="wrap">
+      <div class="apps-section__head">
+        <h2 id="desk-title">Cross-platform apps</h2>
+        <p>Native desktop software for Windows, macOS and Linux.</p>
+      </div>
+      <div class="app-grid app-grid--single">
+
+        <article class="app-card reveal">
+          <div class="app-card__top">
+            <div class="app-card__icon app-card__icon--logo"><img src="assets/img/apps/keystore-studio.png" alt="Keystore Studio logo" width="36" height="36" loading="lazy"></div>
+            <span class="app-card__tag">New · Desktop app</span>
+          </div>
+          <h3>Keystore Studio</h3>
+          <p>A desktop workbench for Java keystores, PKCS#12 files and X.509 certificates. Open, convert, sign, audit and inspect them, with every operation running locally in a Rust engine. Free and MIT licensed.</p>
+          <div class="app-card__links">
+            <a class="app-pill" href="https://keystore-studio.app/"><svg aria-hidden="true"><use href="#i-globe"/></svg>Website</a>
+            <a class="app-pill" href="https://keystore-studio.app/downloads/"><svg aria-hidden="true"><use href="#i-package"/></svg>Download</a>
+            <a class="app-pill" href="https://github.com/framedparadox/keystore-studio"><svg aria-hidden="true"><use href="#i-git"/></svg>GitHub</a>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="stage apps-section" id="windows" aria-labelledby="apps-title">
     <div class="wrap">
       <div class="apps-section__head">
         <h2 id="apps-title">Windows apps</h2>
@@ -117,7 +143,7 @@
     </div>
   </section>
 
-  <section class="stage stage--alt apps-section" aria-labelledby="ext-title">
+  <section class="stage stage--alt apps-section" id="extensions" aria-labelledby="ext-title">
     <div class="wrap">
       <div class="apps-section__head">
         <h2 id="ext-title">VS Code extensions</h2>
@@ -185,7 +211,7 @@
     </div>
   </section>
 
-  <section class="stage apps-section" aria-labelledby="mcp-title">
+  <section class="stage apps-section" id="cli" aria-labelledby="mcp-title">
     <div class="wrap">
       <div class="apps-section__head">
         <h2 id="mcp-title">MCP &amp; CLI tools</h2>
@@ -241,6 +267,7 @@
           <li><a href="index.html#features">Features</a></li>
           <li><a href="index.html#compare">Anchor vs. taskbar</a></li>
           <li><a href="index.html#specs">Tech Specs</a></li>
+          <li><a href="index.html#how">How to use it</a></li>
         </ul>
       </div>
       <div>
@@ -248,32 +275,33 @@
         <ul>
           <li><a href="https://apps.microsoft.com/detail/9nlp5cwmkdj0">Microsoft Store</a></li>
           <li><a href="https://github.com/framedparadox/anchor-dock/releases/latest">Latest release</a></li>
-          <li><a href="https://github.com/framedparadox/anchor-dock/blob/main/CHANGELOG.md">Changelog</a></li>
-          <li><a href="index.html#how">How to use it</a></li>
+          <li><a href="changelog.html">Changelog</a></li>
         </ul>
       </div>
       <div>
         <h2>Support</h2>
         <ul>
           <li><a href="index.html#faq">FAQ</a></li>
+          <li><a href="feedback.html">Feedback</a></li>
           <li><a href="https://github.com/framedparadox/anchor-dock/issues">Report a bug</a></li>
-          <li><a href="https://github.com/framedparadox/anchor-dock/issues">Request a feature</a></li>
           <li><a href="https://github.com/sponsors/ajaykontham">Sponsor the project</a></li>
         </ul>
       </div>
       <div>
-        <h2>Open source</h2>
+        <h2>More</h2>
         <ul>
+          <li><a href="about.html">About the developer</a></li>
+          <li><a href="apps.html" aria-current="page">More Apps</a></li>
+          <li><a href="about.html#arcade">Arcade</a></li>
+          <li><a href="about.html#asset-library">Asset library</a></li>
           <li><a href="https://github.com/framedparadox/anchor-dock">Source code</a></li>
           <li><a href="https://github.com/framedparadox/anchor-dock#contributing">Contributing</a></li>
-          <li><a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">MIT License</a></li>
-          <li><a href="https://github.com/ajaykontham">Ajay Kontham on GitHub</a></li>
         </ul>
       </div>
     </div>
 
     <div class="footer__legal">
-      <p style="margin:0">Copyright © 2026 Ajay Kontham. Released under the MIT License.</p>
+      <p>Copyright © 2026 Ajay Kontham. Released under the MIT License.</p>
       <nav aria-label="Legal">
         <a href="privacy.html">Privacy Policy</a>
         <a href="https://github.com/framedparadox/anchor-dock/blob/main/LICENSE">License</a>

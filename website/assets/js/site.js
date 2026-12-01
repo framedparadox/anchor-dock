@@ -22,37 +22,70 @@
     reveals.forEach((el) => el.classList.add('is-in'));
   }
 
-  /* ---------- Navigation: theme follows the section under it, mobile menu ---------- */
-  const nav = $('#nav');
-  const toggle = $('.nav__toggle', nav);
-  const darkStages = $$('.hero, .stage--night, .stage--night-2, .oss, .notfound');
-
-  function updateNavTheme() {
-    const probe = nav.offsetHeight / 2;
-    const onDark = darkStages.some((s) => {
-      const r = s.getBoundingClientRect();
-      return r.top <= probe && r.bottom >= probe;
+  /* ---------- Cookie notice: informational only, dismissed once per browser ---------- */
+  const COOKIE_KEY = 'appsite-cookie-notice';
+  let noticeSeen = false;
+  try { noticeSeen = localStorage.getItem(COOKIE_KEY) === 'dismissed'; } catch (e) { /* storage blocked */ }
+  if (!noticeSeen) {
+    const note = document.createElement('aside');
+    note.className = 'cookie';
+    note.setAttribute('aria-label', 'Cookie notice');
+    note.innerHTML = '<p>No tracking cookies here.</p><button class="btn btn--small" type="button">Got it</button>';
+    $('button', note).addEventListener('click', () => {
+      try { localStorage.setItem(COOKIE_KEY, 'dismissed'); } catch (e) { /* storage blocked */ }
+      note.remove();
     });
-    nav.classList.toggle('is-light', !onDark);
+    document.body.appendChild(note);
   }
 
-  toggle.addEventListener('click', () => {
-    const open = nav.classList.toggle('is-open');
-    toggle.setAttribute('aria-expanded', String(open));
-  });
-  $$('.nav__links a', nav).forEach((a) =>
-    a.addEventListener('click', () => {
-      nav.classList.remove('is-open');
-      toggle.setAttribute('aria-expanded', 'false');
-    })
-  );
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && nav.classList.contains('is-open')) {
-      nav.classList.remove('is-open');
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.focus();
-    }
-  });
+  /* ---------- Navigation: mobile menu ---------- */
+  const nav = $('#nav');
+  const toggle = nav && $('.nav__toggle', nav);
+  if (toggle) {
+    const setMenu = (open) => {
+      nav.classList.toggle('is-open', open);
+      document.documentElement.classList.toggle('menu-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      // While the menu covers the page, keep focus out of what is behind it.
+      $$('main, footer').forEach((el) => { el.inert = open; });
+    };
+    toggle.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
+    $$('.nav__links a', nav).forEach((a) => a.addEventListener('click', () => setMenu(false)));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && nav.classList.contains('is-open')) { setMenu(false); toggle.focus(); }
+    });
+    window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+  }
+
+  /* ---------- Segmented controls: one thumb that slides to the selection ---------- */
+  const SELECTED = '[aria-selected="true"], [aria-pressed="true"], :checked';
+  function segmented(root) {
+    const thumb = document.createElement('span');
+    thumb.className = 'segmented__thumb';
+    thumb.setAttribute('aria-hidden', 'true');
+    root.prepend(thumb);
+    const place = () => {
+      let on = $(SELECTED, root);
+      if (on && on.matches('input')) on = on.closest('.segmented__item');
+      if (!on || !on.offsetWidth) return;
+      thumb.style.width = on.offsetWidth + 'px';
+      thumb.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+      if (!root.classList.contains('has-thumb')) {
+        // First placement happens without a slide.
+        thumb.style.transition = 'none';
+        void thumb.offsetWidth;
+        thumb.style.transition = '';
+        root.classList.add('has-thumb');
+      }
+    };
+    new MutationObserver(place).observe(root, { subtree: true, attributes: true, attributeFilter: ['aria-selected', 'aria-pressed'] });
+    root.addEventListener('change', place);
+    if (root.closest('form')) root.closest('form').addEventListener('reset', () => requestAnimationFrame(place));
+    if ('ResizeObserver' in window) new ResizeObserver(place).observe(root);
+    if (document.fonts) document.fonts.ready.then(place);
+    place();
+  }
+  $$('.segmented').forEach(segmented);
 
   /* ---------- Hero screen settles flat as you scroll ---------- */
   const heroScreen = $('#hero-screen');
@@ -116,7 +149,6 @@
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => {
-      updateNavTheme();
       updateHero();
       updateStatement();
       ticking = false;
@@ -177,7 +209,9 @@
       }
     });
     if (focus) tab.focus();
-    tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    // Scroll only the tab strip, never the page.
+    const strip = tab.parentElement;
+    strip.scrollTo({ left: tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => selectTab(tab, false));
@@ -190,7 +224,6 @@
       if (next) { e.preventDefault(); selectTab(next, true); }
     });
   });
-  // Deep link from "Tour every page" etc. keeps working; nothing else to wire.
 
   /* ---------- Magnification playground ---------- */
   const dock = $('#demo-dock');
@@ -272,4 +305,7 @@
     window.addEventListener('resize', sync);
     sync();
   }
+
+  // theme.js un-hides revealed content if this flag never arrives.
+  window.__siteReady = true;
 })();
