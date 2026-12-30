@@ -4,6 +4,16 @@ All notable changes to Anchor are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); dates are when the change was made,
 not necessarily when it shipped in a release.
 
+## [v1.2.6]
+
+#### Fixed
+
+- **The dock stayed adrift after the screens changed**, for example on opening a laptop lid
+  while docked. It could float away from its edge, slide away from the pointer before a click
+  landed, or end up off-screen. Docks are now put back on their own monitor and edge after
+  monitors, resolution, scaling or the taskbar change, and after sleep. If a dock's monitor is
+  disconnected it waits at the same edge of the main screen and returns when the monitor does.
+
 ## [v1.2.5]
 
 #### Changed

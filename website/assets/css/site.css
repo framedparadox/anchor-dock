@@ -270,6 +270,7 @@ p, li, dd { text-wrap: pretty; }
 }
 .nav__links a:hover { opacity: 1; }
 .nav__links a[aria-current="page"] { opacity: 1; font-weight: 600; }
+.nav__github a { display: flex; }
 .nav__cta { flex: none; }
 .nav__toggle {
   display: none;
@@ -327,6 +328,8 @@ p, li, dd { text-wrap: pretty; }
     letter-spacing: -0.02em;
     opacity: 0.92;
   }
+  .nav__github a { display: flex; padding: 14px 0; }
+  .nav__github svg { width: 26px; height: 26px; }
 }
 @media (max-width: 339px) { .nav__cta { display: none; } }
 

@@ -75,6 +75,123 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(nint hwnd);
 
+    /// <summary>
+    /// A monitor's own DPI. Placement sizes the dock with this rather than
+    /// <see cref="GetDpiForWindow"/>, which keeps reporting the old DPI after a scaling change
+    /// (or for the monitor the dock is leaving) until the window next moves.
+    /// </summary>
+    [DllImport("shcore.dll")]
+    public static extern int GetDpiForMonitor(nint monitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    public const int MDT_EFFECTIVE_DPI = 0;
+
+    // ---- Monitors (see Services/DisplayMonitors.cs) ------------------------
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct MONITORINFOEX
+    {
+        public uint cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string szDevice;
+    }
+
+    public const uint MONITORINFOF_PRIMARY = 1;
+
+    public delegate bool MonitorEnumProc(nint monitor, nint hdc, nint rect, nint data);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool EnumDisplayMonitors(nint hdc, nint clip, MonitorEnumProc callback, nint data);
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetMonitorInfo(nint monitor, ref MONITORINFOEX info);
+
+    // The display-configuration API is the only one that reports monitor device paths together
+    // with the desktop area each monitor shows. Only the ids are read out of a path, so the rest
+    // of DISPLAYCONFIG_PATH_INFO and all of DISPLAYCONFIG_MODE_INFO are left as opaque bytes.
+
+    public const uint QDC_ONLY_ACTIVE_PATHS = 2;
+    public const uint DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1;
+    public const uint DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_ID
+    {
+        public uint AdapterLow;
+        public int AdapterHigh;
+        public uint Id;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 72)]
+    public struct DISPLAYCONFIG_PATH_INFO
+    {
+        [FieldOffset(0)] public DISPLAYCONFIG_ID Source;
+        [FieldOffset(20)] public DISPLAYCONFIG_ID Target;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 64)]
+    public struct DISPLAYCONFIG_MODE_INFO
+    {
+        [FieldOffset(0)] public uint InfoType;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAYCONFIG_DEVICE_INFO_HEADER
+    {
+        public uint Type;
+        public uint Size;
+        public DISPLAYCONFIG_ID Device;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct DISPLAYCONFIG_SOURCE_DEVICE_NAME
+    {
+        public DISPLAYCONFIG_DEVICE_INFO_HEADER Header;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string GdiDeviceName;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct DISPLAYCONFIG_TARGET_DEVICE_NAME
+    {
+        public DISPLAYCONFIG_DEVICE_INFO_HEADER Header;
+        public uint Flags;
+        public uint OutputTechnology;
+        public ushort EdidManufactureId;
+        public ushort EdidProductCodeId;
+        public uint ConnectorInstance;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+        public string MonitorFriendlyDeviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string MonitorDevicePath;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
+
+    [DllImport("user32.dll")]
+    public static extern int QueryDisplayConfig(
+        uint flags, ref uint pathCount, [Out] DISPLAYCONFIG_PATH_INFO[] paths,
+        ref uint modeCount, [Out] DISPLAYCONFIG_MODE_INFO[] modes, nint topologyId);
+
+    [DllImport("user32.dll")]
+    public static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_SOURCE_DEVICE_NAME name);
+
+    [DllImport("user32.dll")]
+    public static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_TARGET_DEVICE_NAME name);
     // ---- Mouse button state (timer-polled dragging) -----------------------
     public const int VK_LBUTTON = 0x01;
 
@@ -261,6 +378,14 @@ internal static partial class NativeMethods
     public const uint WM_LBUTTONDBLCLK = 0x0203;
     public const uint WM_RBUTTONUP = 0x0205;
     public const uint WM_CONTEXTMENU = 0x007B;
+    public const uint WM_SETTINGCHANGE = 0x001A;
+    public const uint WM_DISPLAYCHANGE = 0x007E;
+    public const uint WM_POWERBROADCAST = 0x0218;
+    public const uint WM_DPICHANGED = 0x02E0;
+
+    // WM_POWERBROADCAST events
+    public const int PBT_APMRESUMESUSPEND = 0x0007;
+    public const int PBT_APMRESUMEAUTOMATIC = 0x0012;
 
     // ---- Notification-area (tray) icon -------------------------------------
 

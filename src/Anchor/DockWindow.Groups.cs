@@ -534,6 +534,7 @@ public sealed partial class DockWindow
         menu.Items.Add(Mi(Loc.Get("Menu.RemoveFromGroup"), () => { owner.Hide(); RemoveFromGroup(child); }));
         menu.Items.Add(Mi(Loc.Get("Menu.Remove"), () => { owner.Hide(); RemoveGroupChild(child); }));
 
+        TrackFlyout(menu);
         if (e.TryGetPosition(target, out var pos))
             menu.ShowAt(target, pos);
         else

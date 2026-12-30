@@ -146,6 +146,9 @@ public sealed class DockManager
     /// </summary>
     public void ReleaseShellIntegration()
     {
+        _displayTimer?.Stop();
+        if (_messageWindow is not null)
+            _messageWindow.MessageReceived -= OnDisplayMessage;
         _tray?.Dispose();
         _hotkeys?.Dispose();
         _messageWindow?.Dispose();
@@ -216,6 +219,8 @@ public sealed class DockManager
         try
         {
             _messageWindow = new MessageWindow();
+            _messageWindow.MessageReceived += OnDisplayMessage;
+            _lastMonitors = Describe(DisplayMonitors.Query());
 
             _tray = new TrayIconService(_messageWindow)
             {
@@ -254,18 +259,20 @@ public sealed class DockManager
     // ---- Adding and removing docks ----------------------------------------
 
     /// <summary>
-    /// Adds a dock. With no <paramref name="displayIndex"/> it lands on the monitor under the
-    /// cursor; otherwise on the display at that index in <see cref="Displays"/>. New docks start
-    /// floating and empty, so they are visible and obviously new rather than tucked behind an
-    /// edge somewhere the user has to go looking for.
+    /// Adds a dock on the monitor under the cursor. New docks start floating and empty, so they
+    /// are visible and obviously new rather than tucked behind an edge somewhere the user has to
+    /// go looking for.
     /// </summary>
-    public DockWindow AddDock(int? displayIndex = null)
+    public DockWindow AddDock()
     {
         // Name is left empty rather than baked in here: LabelFor derives the positional fallback
         // ("Dock 2") on demand, so it keeps renumbering correctly as other docks are added or
         // removed. Stamping the computed name in now would freeze it as if the user had typed it.
         var profile = new DockProfile();
-        PlaceOnDisplay(profile, displayIndex ?? DisplayIndexUnderCursor());
+        if (NativeMethods.GetCursorPos(out var p) &&
+            DockPlacement.MonitorShowing(
+                new Windows.Graphics.RectInt32(p.X, p.Y, 1, 1), DisplayMonitors.Query()) is { } monitor)
+            DockPlacement.PlaceOnMonitor(profile, monitor);
 
         Config.Docks.Add(profile);
         var window = CreateWindow(profile, seedDefaults: false);
@@ -325,104 +332,114 @@ public sealed class DockManager
 
     // ---- Monitors ----------------------------------------------------------
 
-    /// <summary>
-    /// Every display, in the order Windows enumerates them.
-    /// <para>
-    /// Copied out by index rather than with LINQ: <c>DisplayArea.FindAll()</c> hands back a WinRT
-    /// vector view whose <c>IEnumerable&lt;T&gt;</c> projection throws
-    /// <see cref="InvalidCastException"/> — so <c>.ToList()</c> on it takes the Settings window
-    /// down as it builds the Docks page. Indexing works fine.
-    /// </para>
-    /// </summary>
-    public static IReadOnlyList<Microsoft.UI.Windowing.DisplayArea> Displays
-    {
-        get
-        {
-            try
-            {
-                var found = Microsoft.UI.Windowing.DisplayArea.FindAll();
-                var list = new List<Microsoft.UI.Windowing.DisplayArea>(found.Count);
-                for (int i = 0; i < found.Count; i++)
-                    list.Add(found[i]);
-                return list;
-            }
-            catch (Exception ex)
-            {
-                // Losing the monitor list costs the Docks page its monitor picker; it must not
-                // cost the user the whole Settings window.
-                Diag.Log("DockManager: could not enumerate displays: " + ex.Message);
-                return Array.Empty<Microsoft.UI.Windowing.DisplayArea>();
-            }
-        }
-    }
-
-    private static int DisplayIndexUnderCursor()
-    {
-        try
-        {
-            if (!NativeMethods.GetCursorPos(out var p))
-                return 0;
-            var under = Microsoft.UI.Windowing.DisplayArea.GetFromPoint(
-                new Windows.Graphics.PointInt32(p.X, p.Y),
-                Microsoft.UI.Windowing.DisplayAreaFallback.Primary);
-            var all = Displays;
-            for (int i = 0; i < all.Count; i++)
-                if (all[i].DisplayId.Value == under.DisplayId.Value)
-                    return i;
-        }
-        catch (Exception ex)
-        {
-            Diag.Log("DockManager: could not resolve the display under the cursor: " + ex.Message);
-        }
-        return 0;
-    }
-
-    /// <summary>
-    /// Points a profile at a display by writing coordinates on it. That is all a dock's "monitor"
-    /// is (see <see cref="DockProfile"/>): the display its stored position falls on.
-    /// </summary>
-    public static void PlaceOnDisplay(DockProfile profile, int displayIndex)
-    {
-        var all = Displays;
-        if (all.Count == 0)
-            return;
-        var work = all[Math.Clamp(displayIndex, 0, all.Count - 1)].WorkArea;
-
-        // Roughly centred: the exact size isn't known until the window lays out, and
-        // UpdateSizeAndPosition clamps whatever lands outside the work area anyway.
-        profile.FreeX = work.X + work.Width / 2 - 180;
-        profile.FreeY = work.Y + work.Height / 2 - 48;
-    }
-
-    /// <summary>Which display a profile currently sits on, as an index into <see cref="Displays"/>.</summary>
-    public static int DisplayIndexOf(DockProfile profile)
-    {
-        var all = Displays;
-        if (profile.FreeX is not int x || profile.FreeY is not int y || all.Count == 0)
-            return 0;
-        try
-        {
-            var area = Microsoft.UI.Windowing.DisplayArea.GetFromPoint(
-                new Windows.Graphics.PointInt32(x, y),
-                Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
-            for (int i = 0; i < all.Count; i++)
-                if (all[i].DisplayId.Value == area.DisplayId.Value)
-                    return i;
-        }
-        catch (Exception ex)
-        {
-            Diag.Log("DockManager: could not resolve a dock's display: " + ex.Message);
-        }
-        return 0;
-    }
-
     /// <summary>Moves a dock onto another monitor and re-lays it out there.</summary>
-    public void MoveDockToDisplay(DockProfile profile, int displayIndex)
+    public void MoveDockToMonitor(DockProfile profile, MonitorInfo monitor)
     {
-        PlaceOnDisplay(profile, displayIndex);
+        DockPlacement.PlaceOnMonitor(profile, monitor);
         Save();
         WindowFor(profile)?.RelayoutAfterExternalMove();
     }
+
+    // ---- Display changes -----------------------------------------------------
+    //
+    // Nothing tells a window that the desktop has been rearranged around it, and Windows does not
+    // reliably move one that is left off-screen or on the wrong monitor. So the docks are put back
+    // whenever a message says the monitors, the taskbar or the scaling may have changed.
+
+    /// <summary>Raised after the set of monitors, or any one's size or position, has changed.</summary>
+    public event Action? MonitorsChanged;
+
+    /// <summary>
+    /// When to look, after the last message: once things have gone quiet, since one change sends a
+    /// burst of messages; then again, because Windows can go on moving windows and settling the
+    /// taskbar after it has said it is done.
+    /// </summary>
+    private static readonly TimeSpan[] RecoveryDelays =
+    {
+        TimeSpan.FromMilliseconds(300),
+        TimeSpan.FromMilliseconds(1500),
+    };
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _displayTimer;
+    private int _recoveryPass;
+    private string _lastMonitors = string.Empty;
+
+    /// <summary>
+    /// Whether a window message can mean a dock is now in the wrong place. Deliberately broad: a
+    /// false alarm costs one look at the monitors, while a miss strands the dock.
+    /// </summary>
+    public static bool MayMoveDocks(uint message, nint wParam) => message switch
+    {
+        // Settings changes include the work area (a taskbar resized, moved or auto-hidden), and
+        // scaling changes are not announced to every window in any more specific way.
+        NativeMethods.WM_DISPLAYCHANGE or NativeMethods.WM_SETTINGCHANGE or
+            NativeMethods.WM_DPICHANGED => true,
+        NativeMethods.WM_POWERBROADCAST =>
+            wParam is NativeMethods.PBT_APMRESUMEAUTOMATIC or NativeMethods.PBT_APMRESUMESUSPEND,
+        _ => false,
+    };
+
+    private void OnDisplayMessage(uint message, nint wParam, nint lParam)
+    {
+        if (_shuttingDown || !MayMoveDocks(message, wParam))
+            return;
+
+        if (_displayTimer is null)
+        {
+            _displayTimer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+            _displayTimer.IsRepeating = false;
+            _displayTimer.Tick += (_, _) => OnDisplayTimer();
+        }
+        _recoveryPass = 0;
+        StartRecoveryTimer();
+    }
+
+    private void StartRecoveryTimer()
+    {
+        _displayTimer!.Stop();
+        _displayTimer.Interval = RecoveryDelays[_recoveryPass];
+        _displayTimer.Start();
+    }
+
+    private void OnDisplayTimer()
+    {
+        if (_shuttingDown)
+            return;
+
+        foreach (var dock in _docks.ToList())
+        {
+            // Nothing above a timer tick catches, and one dock failing must not strand the rest.
+            try
+            {
+                dock.RecoverPlacement();
+            }
+            catch (Exception ex)
+            {
+                Diag.Log("RecoverPlacement failed: " + ex);
+            }
+        }
+
+        try
+        {
+            var monitors = Describe(DisplayMonitors.Query());
+            if (monitors != _lastMonitors)
+            {
+                _lastMonitors = monitors;
+                MonitorsChanged?.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            Diag.Log("Announcing the monitor change failed: " + ex);
+        }
+
+        if (++_recoveryPass < RecoveryDelays.Length)
+            StartRecoveryTimer();
+    }
+
+    private static string Describe(IEnumerable<MonitorInfo> monitors) =>
+        string.Join("|", monitors.Select(m =>
+            $"{string.Join(",", m.DevicePaths)};{m.Bounds.X},{m.Bounds.Y},{m.Bounds.Width},{m.Bounds.Height}"));
 
     // ---- Summoning ---------------------------------------------------------
 

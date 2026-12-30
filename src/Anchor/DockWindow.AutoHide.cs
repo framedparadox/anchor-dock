@@ -2,7 +2,7 @@ using Anchor.Interop;
 using Anchor.Models;
 using Anchor.Services;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Windowing;
+
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
 
@@ -47,7 +47,7 @@ public sealed partial class DockWindow
     private bool AutoHideEnabled => _profile.Snapped && _profile.AutoHide;
 
     // True when another monitor sits immediately beyond the snapped edge (an interior / shared
-    // edge). Recomputed on each relayout so it costs nothing per poll tick.
+    // edge). Set on each relayout, from the placement, so it costs nothing per poll tick.
     private bool _edgeHasNeighbor;
 
     // The dock only auto-hides against a TRUE outer screen edge. On an edge shared with a
@@ -55,32 +55,9 @@ public sealed partial class DockWindow
     // pinned flush & visible there rather than "hiding into the next screen".
     private bool CanHide => AutoHideEnabled && !_edgeHasNeighbor;
 
-    private bool ComputeEdgeHasNeighbor()
-    {
-        if (_outer.Width == 0 || _outer.Height == 0)
-            return false;
-
-        int midX = _shownRect.X + _shownRect.Width / 2;
-        int midY = _shownRect.Y + _shownRect.Height / 2;
-        var probe = _profile.Edge switch
-        {
-            DockEdge.Bottom => new PointInt32(midX, _outer.Y + _outer.Height + 2),
-            DockEdge.Top => new PointInt32(midX, _outer.Y - 2),
-            DockEdge.Left => new PointInt32(_outer.X - 2, midY),
-            DockEdge.Right => new PointInt32(_outer.X + _outer.Width + 2, midY),
-            _ => new PointInt32(midX, midY),
-        };
-
-        try
-        {
-            // Fallback.None → null when the probe point is on no display (a true outer edge).
-            return DisplayArea.GetFromPoint(probe, DisplayAreaFallback.None) is not null;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    // True while something is keeping the dock out — a drag, an open menu or fly-out, an editor
+    // window. A relayout in the meantime must not restart the poll that would slide it away.
+    private bool _autoHideHeld;
 
     // The dock hides along Y for top/bottom, along X for left/right.
     private bool HideIsVertical => _profile.Edge is DockEdge.Bottom or DockEdge.Top;
@@ -99,19 +76,44 @@ public sealed partial class DockWindow
         _ => _shownRect.Y,
     };
 
+    /// <summary>Where the window should be when nothing is moving it: in view, or tucked away.</summary>
+    private RectInt32 RestingRect
+    {
+        get
+        {
+            var rect = _shownRect;
+            if (!CanHide || _revealed)
+                return rect;
+            if (HideIsVertical)
+                rect.Y = HiddenCoord;
+            else
+                rect.X = HiddenCoord;
+            return rect;
+        }
+    }
+
+    private bool IsSliding => _slideTimer?.IsRunning == true;
+
+    /// <summary>Stops a slide where it is. Its start and target are coordinates of the layout it
+    /// began in, so it must not run on into a new one.</summary>
+    private void StopSlide() => _slideTimer?.Stop();
+
     private void MoveWindowCoord(int coord) => _appWindow.Move(
         HideIsVertical ? new PointInt32(_shownRect.X, coord) : new PointInt32(coord, _shownRect.Y));
 
     // Called after every reposition (from UpdateSizeAndPosition).
     partial void OnRelayoutApplied()
     {
-        _edgeHasNeighbor = _profile.Snapped && ComputeEdgeHasNeighbor();
         _currentCoord = ShownCoord;
         if (CanHide)
         {
-            EnsureStarted();
+            if (!_autoHideHeld)
+                EnsureStarted();
             if (!_revealed)
+            {
+                _currentCoord = HiddenCoord;
                 MoveWindowCoord(HiddenCoord); // keep it tucked away after a size/edge change
+            }
         }
         else if (_autoHideStarted)
         {
@@ -125,7 +127,7 @@ public sealed partial class DockWindow
     // Called when snap state changes (drag-drop, menu, settings).
     partial void ApplyAutoHide()
     {
-        _edgeHasNeighbor = _profile.Snapped && ComputeEdgeHasNeighbor();
+        _autoHideHeld = false;
         if (CanHide)
         {
             EnsureStarted();
@@ -167,6 +169,10 @@ public sealed partial class DockWindow
     /// </summary>
     partial void RevealNow()
     {
+        // Summoning the dock is what a user does when it is nowhere to be seen, so never trust
+        // that it is where it was last put.
+        RecoverPlacement();
+        _autoHideHeld = false;
         if (CanHide)
         {
             EnsureStarted();
@@ -181,6 +187,7 @@ public sealed partial class DockWindow
 
     partial void PauseAutoHideForDrag()
     {
+        _autoHideHeld = true;
         _pollTimer?.Stop();
         _slideTimer?.Stop();
         _revealed = true; // don't fight the drag
@@ -191,6 +198,7 @@ public sealed partial class DockWindow
     // the dock shut immediately: keep it revealed for the usual grace period, then it hides.
     partial void ResumeAutoHideAfterDrag()
     {
+        _autoHideHeld = false;
         if (!CanHide)
             return;
         EnsureStarted();
@@ -243,14 +251,8 @@ public sealed partial class DockWindow
 
         // Reveal from the physical screen edge (so moving the cursor onto the notch over the
         // taskbar reveals the dock), matching where it hides.
-        bool atHotZone = _profile.Edge switch
-        {
-            DockEdge.Bottom => inX && p.Y >= _outer.Y + _outer.Height - HotZone,
-            DockEdge.Top => inX && p.Y <= _outer.Y + HotZone,
-            DockEdge.Left => inY && p.X <= _outer.X + HotZone,
-            DockEdge.Right => inY && p.X >= _outer.X + _outer.Width - HotZone,
-            _ => false,
-        };
+        bool atHotZone = DockPlacement.IsAtRevealEdge(
+            _profile.Edge, new PointInt32(p.X, p.Y), _shownRect, _outer, HotZone, EdgePad);
 
         bool overDock = inX && inY;
 

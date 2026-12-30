@@ -110,6 +110,7 @@ public sealed partial class SettingsWindow : Window
         // rebuild the tree mid-handler.
         _manager.ItemsChanged += OnDockItemsChanged;
         _manager.DocksChanged += OnDocksChanged;
+        _manager.MonitorsChanged += OnMonitorsChanged;
         _manager.UpdateAvailable += OnUpdateAvailable;
         Closed += OnClosed;
     }
@@ -126,6 +127,7 @@ public sealed partial class SettingsWindow : Window
         Closed -= OnClosed;
         _manager.ItemsChanged -= OnDockItemsChanged;
         _manager.DocksChanged -= OnDocksChanged;
+        _manager.MonitorsChanged -= OnMonitorsChanged;
         _manager.UpdateAvailable -= OnUpdateAvailable;
 
         foreach (var (item, handler) in _rowSubscriptions)
@@ -149,6 +151,8 @@ public sealed partial class SettingsWindow : Window
         RebuildDocks();
         RebuildApps();
     });
+
+    private void OnMonitorsChanged() => DispatcherQueue.TryEnqueue(RebuildDocks);
 
     /// <summary>Applies the given app theme to this window's root (called on open and whenever
     /// the choice changes elsewhere), and re-themes the window chrome to match.</summary>
@@ -785,26 +789,26 @@ public sealed partial class SettingsWindow : Window
 
         panel.Children.Add(header);
 
-        // Monitor. Rebuilt on every RebuildDocks, so unplugging a display is reflected the next
-        // time a dock is added or removed rather than being cached for the session.
-        var displays = DockManager.Displays;
+        // Monitor. Rebuilt on every RebuildDocks, which MonitorsChanged triggers too, so plugging
+        // in or unplugging a display shows up here straight away.
+        var displays = DisplayMonitors.Query();
         if (displays.Count > 1)
         {
             var monitors = new ComboBox { MinWidth = 190, HorizontalAlignment = HorizontalAlignment.Right };
             for (int i = 0; i < displays.Count; i++)
             {
-                var bounds = displays[i].OuterBounds;
+                var bounds = displays[i].Bounds;
                 monitors.Items.Add(new ComboBoxItem
                 {
                     Content = Loc.Format("Docks.Monitor", i + 1, bounds.Width, bounds.Height),
                 });
             }
-            monitors.SelectedIndex = DockManager.DisplayIndexOf(profile);
+            monitors.SelectedIndex = DockPlacement.IndexOfMonitor(profile, displays);
             monitors.SelectionChanged += (_, _) =>
             {
                 if (_initializing || monitors.SelectedIndex < 0)
                     return;
-                _manager.MoveDockToDisplay(profile, monitors.SelectedIndex);
+                _manager.MoveDockToMonitor(profile, displays[monitors.SelectedIndex]);
             };
             panel.Children.Add(Row(Loc.Get("Docks.MonitorLabel"), Loc.Get("Docks.MonitorDesc"), monitors));
         }

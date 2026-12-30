@@ -92,6 +92,7 @@ public sealed partial class DockWindow
             });
         }));
 
+        TrackFlyout(menu);
         if (e.TryGetPosition(target, out var pos))
             menu.ShowAt(target, pos);
         else

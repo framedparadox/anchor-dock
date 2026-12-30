@@ -580,63 +580,57 @@ public sealed partial class DockWindow : Window
         AddNewButton.Width = _addNewWidth;
     }
 
-    private void UpdateSizeAndPosition()
+    /// <summary>
+    /// The strip's size in DIPs, computed analytically from the cell metrics. This is
+    /// deterministic and avoids the window-shrinks-then-clips-content feedback loop that plagues
+    /// "auto-size window to content" via ActualWidth.
+    /// </summary>
+    private (double Width, double Height) MeasureStrip()
     {
-        UpdateEmptyState();
-
-        // Compute the strip size analytically from the (uniform) cell metrics. This is
-        // deterministic and avoids the window-shrinks-then-clips-content feedback loop
-        // that plagues "auto-size window to content" via ActualWidth.
         int n = Items.Count; // visible items
-        bool empty = n == 0;
         bool vertical = IsVertical; // false when empty
-        ApplyOrientation(vertical);
 
         // Along the strip's flow: [items OR add-new] [gap] [divider] [gap] [gear cell].
         // Across it: a single cell. Which of these is the window's width vs. height depends on
         // whether the dock is laid out vertically. Cells are summed rather than multiplied out:
         // they are not all the same size (a separator takes a narrow slot).
-        double coreMain = empty ? _addNewWidth : ItemsExtent() + (n - 1) * CellSpacing;
+        double coreMain = n == 0 ? _addNewWidth : ItemsExtent() + (n - 1) * CellSpacing;
         double contentMain = coreMain + CellSpacing + DividerWidth + CellSpacing + CellSize;
-        double dipW = vertical ? CellSize + 2 * StripPadX : contentMain + 2 * StripPadX;
-        double dipH = vertical ? contentMain + 2 * StripPadY : CellSize + 2 * StripPadY;
+        return vertical
+            ? (CellSize + 2 * StripPadX, contentMain + 2 * StripPadY)
+            : (contentMain + 2 * StripPadX, CellSize + 2 * StripPadY);
+    }
 
-        double scale = NativeMethods.GetDpiForWindow(_hwnd) / 96.0;
-        int w = (int)Math.Ceiling(dipW * scale);
-        int h = (int)Math.Ceiling(dipH * scale);
+    /// <summary>Where the dock belongs on the monitors connected right now. Null when Windows
+    /// reports none, which happens briefly while displays are changing.</summary>
+    private DockPlacementResult? ResolvePlacement()
+    {
+        var (width, height) = MeasureStrip();
+        var pos = _appWindow.Position;
+        var size = _appWindow.Size;
+        return DockPlacement.Resolve(
+            _profile, DisplayMonitors.Query(), width, height,
+            new PointInt32(pos.X + size.Width / 2, pos.Y + size.Height / 2));
+    }
 
-        // Which monitor is the dock on? Prefer the display under its stored position (so a dock
-        // dropped on a secondary screen stays and hides on THAT screen); otherwise the display
-        // nearest the window. This is the fix for snap/hide "jumping" across monitors.
-        var display = ResolveDisplay(w, h);
-        var work = display.WorkArea;      // excludes the taskbar — where the dock shows
-        _outer = display.OuterBounds;     // full monitor — where the dock hides (behind the taskbar)
-        int margin = (int)Math.Round(8 * scale);
-        int x, y;
+    private void UpdateSizeAndPosition()
+    {
+        UpdateEmptyState();
+        ApplyOrientation(IsVertical);
 
-        if (_profile.Snapped)
+        if (ResolvePlacement() is not { } placement)
         {
-            // Flush to the snapped edge; along the edge, keep the position the user placed it at
-            // (falling back to centered only if it has never been positioned).
-            (x, y) = _profile.Edge switch
-            {
-                DockEdge.Top => (AlongX(work, w), work.Y),
-                DockEdge.Left => (work.X, AlongY(work, h)),
-                DockEdge.Right => (work.X + work.Width - w, AlongY(work, h)),
-                _ => (AlongX(work, w), work.Y + work.Height - h), // Bottom
-            };
+            // Nowhere to put it. The display message that brings a monitor back retries this.
+            Diag.Log("UpdateSizeAndPosition: no monitors; leaving the dock where it is");
+            return;
         }
-        else if (_profile.FreeX is int fx && _profile.FreeY is int fy)
-        {
-            x = Math.Clamp(fx, work.X, work.X + work.Width - w);
-            y = Math.Clamp(fy, work.Y, work.Y + work.Height - h);
-        }
-        else
-        {
-            // Default free position: bottom-center with a small margin, fully visible.
-            x = work.X + (work.Width - w) / 2;
-            y = work.Y + work.Height - h - margin;
-        }
+
+        // A config from before monitors were recorded learns its monitor the first time it is
+        // placed on one.
+        if (DockPlacement.TryAdoptMonitor(_profile, placement))
+            SaveConfig();
+
+        var shown = placement.Shown;
 
         // While the strip is parted around a drop shell, the dock grows from where it already is
         // instead of re-deriving its placement. A centered dock would otherwise slide half a cell
@@ -647,16 +641,72 @@ public sealed partial class DockWindow : Window
         // which is safe because a cell added to the flow never changes it.
         if (_dropShell is not null && _shownRect.Width > 0)
         {
-            x = Math.Clamp(_shownRect.X, work.X, Math.Max(work.X, work.X + work.Width - w));
-            y = Math.Clamp(_shownRect.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - h));
+            var work = placement.Monitor.WorkArea;
+            shown.X = Math.Clamp(_shownRect.X, work.X, Math.Max(work.X, work.X + work.Width - shown.Width));
+            shown.Y = Math.Clamp(_shownRect.Y, work.Y, Math.Max(work.Y, work.Y + work.Height - shown.Height));
         }
 
-        _shownRect = new RectInt32(x, y, w, h);
-        _work = work;
+        _placement = placement;
+        _shownRect = shown;
+        _outer = placement.Monitor.Bounds;
+        _edgeHasNeighbor = placement.EdgeHasNeighbor;
         _appWindow.MoveAndResize(_shownRect);
+        // Crossing onto a monitor with different scaling makes Windows rescale the window as it
+        // lands, on top of the size just asked for (which already allows for that scaling).
+        if (_appWindow.Size != new SizeInt32(_shownRect.Width, _shownRect.Height))
+            _appWindow.MoveAndResize(_shownRect);
         ApplyTopmost();
         ApplyWindowChrome();
         OnRelayoutApplied();
+    }
+
+    /// <summary>
+    /// Puts the dock back where it belongs after the monitors, the taskbar or the scaling changed.
+    /// Called by <see cref="DockManager"/> for every such message, several times per change, so it
+    /// does nothing at all unless something is actually out of place: anything the user has open or
+    /// in hand is only interrupted when the dock really has to move out from under it.
+    /// </summary>
+    public void RecoverPlacement()
+    {
+        // A dock the user hid stays hidden (re-asserting top-most would show it). It is placed
+        // afresh when it is summoned back — see ShowAfterUserHide.
+        if (_closed || _hiddenByUser)
+            return;
+        if (ResolvePlacement() is not { } placement || IsInPlace(placement))
+            return;
+
+        Diag.Log($"RecoverPlacement: {_shownRect.X},{_shownRect.Y} {_shownRect.Width}x{_shownRect.Height} -> " +
+                 $"{placement.Shown.X},{placement.Shown.Y} {placement.Shown.Width}x{placement.Shown.Height}" +
+                 (placement.IsFallback ? " (its own monitor is missing)" : string.Empty));
+
+        // All of these hold coordinates from the old layout.
+        CancelPointerGesture();
+        CloseOpenFlyouts();
+        StopSlide();
+        UpdateSizeAndPosition();
+    }
+
+    /// <summary>Whether the dock already is where <paramref name="placement"/> says.</summary>
+    private bool IsInPlace(DockPlacementResult placement)
+    {
+        if (_placement is not { } current ||
+            current.Monitor.Bounds != placement.Monitor.Bounds ||
+            current.Monitor.WorkArea != placement.Monitor.WorkArea ||
+            current.Monitor.Scale != placement.Monitor.Scale ||
+            current.EdgeHasNeighbor != placement.EdgeHasNeighbor)
+            return false;
+
+        // Its monitor is as it was. If the dock is on the move, or parted for a drop, it is off
+        // its resting place on purpose and will settle by itself.
+        if (_dropShell is not null || _dragTimer?.IsRunning == true || IsSliding)
+            return true;
+
+        // Compared with the window as well as with our own record of it: Windows can move or
+        // resize a window itself during a display change.
+        var resting = RestingRect;
+        return placement.Shown == _shownRect &&
+               _appWindow.Position == new PointInt32(resting.X, resting.Y) &&
+               _appWindow.Size == new SizeInt32(resting.Width, resting.Height);
     }
 
     /// <summary>Total DIPs the visible cells occupy along the strip's flow (gaps excluded).</summary>
@@ -668,36 +718,12 @@ public sealed partial class DockWindow : Window
         return total;
     }
 
-    // Along-edge coordinates derived from the stored placement, clamped to the work area.
-    private int AlongX(RectInt32 work, int w) =>
-        _profile.FreeX is int fx
-            ? Math.Clamp(fx, work.X, work.X + Math.Max(0, work.Width - w))
-            : work.X + (work.Width - w) / 2;
-
-    private int AlongY(RectInt32 work, int h) =>
-        _profile.FreeY is int fy
-            ? Math.Clamp(fy, work.Y, work.Y + Math.Max(0, work.Height - h))
-            : work.Y + (work.Height - h) / 2;
-
-    /// <summary>Resolves the monitor the dock belongs to (multi-monitor safe).</summary>
-    private DisplayArea ResolveDisplay(int w, int h)
-    {
-        DisplayArea? da = null;
-        if (_profile.FreeX is int fx && _profile.FreeY is int fy)
-        {
-            var center = new PointInt32(fx + w / 2, fy + h / 2);
-            da = DisplayArea.GetFromPoint(center, DisplayAreaFallback.Nearest);
-        }
-        da ??= DisplayArea.GetFromWindowId(_windowId, DisplayAreaFallback.Nearest);
-        return da;
-    }
-
-    // Last computed "shown" rect, the current work area, and the full monitor bounds (physical
-    // px), shared with the auto-hide/snap controller (see DockWindow.AutoHide.cs). The dock shows
-    // within the work area but hides against the outer (screen) edge so a bottom-snapped dock
-    // tucks behind the taskbar.
+    // The placement last applied, and from it the "shown" rect and the full monitor bounds
+    // (physical px), shared with the auto-hide/snap controller (see DockWindow.AutoHide.cs). The
+    // dock shows within the work area but hides against the outer (screen) edge so a
+    // bottom-snapped dock tucks behind the taskbar.
+    private DockPlacementResult? _placement;
     private RectInt32 _shownRect;
-    private RectInt32 _work;
     private RectInt32 _outer;
 
     partial void OnRelayoutApplied();
@@ -849,6 +875,7 @@ public sealed partial class DockWindow : Window
         // while it is up (same pattern as ShowPanelFlyout) so the dock doesn't slide away mid-click.
         PauseAutoHideForDrag();
         menu.Closed += (_, _) => ResumeAutoHideAfterDrag();
+        TrackFlyout(menu);
 
         if (e.TryGetPosition(target, out var pos))
             menu.ShowAt(target, pos);
@@ -973,6 +1000,7 @@ public sealed partial class DockWindow : Window
         // Same reasoning as the per-item menu: keep the dock put while this one is open.
         PauseAutoHideForDrag();
         menu.Closed += (_, _) => ResumeAutoHideAfterDrag();
+        TrackFlyout(menu);
 
         menu.ShowAt(target, at);
 
@@ -1076,18 +1104,14 @@ public sealed partial class DockWindow : Window
         {
             _profile.Snapped = true;
             _profile.Edge = e;
-            // Keep the current on-screen position as the placement anchor so it snaps flush
-            // without jumping to the screen center.
-            _profile.FreeX = _shownRect.X;
-            _profile.FreeY = _shownRect.Y;
         }
         else
         {
-            // Unsnap: leave it visible where it currently shows.
             _profile.Snapped = false;
-            _profile.FreeX = _shownRect.X;
-            _profile.FreeY = _shownRect.Y;
         }
+        // Either way the current on-screen position is the placement: snapping goes flush without
+        // jumping to the screen center, and unsnapping leaves the dock where it shows.
+        DockPlacement.Capture(_profile, _shownRect, DisplayMonitors.Query());
         SaveConfig();
         // Reposition (snap flush or clamp free) FIRST so _shownRect/_outer reflect the new
         // edge, THEN start/stop hide-behind — otherwise ApplyAutoHide computes its slide
@@ -1219,18 +1243,22 @@ public sealed partial class DockWindow : Window
 
     // ---- Visibility (driven by the tray menu, via DockManager) -------------
 
+    private bool _hiddenByUser;
+
     /// <summary>Hides this dock until it is explicitly summoned back (tray "Hide dock").</summary>
     public void HideByUser()
     {
         // Stop the auto-hide controller first: it polls the cursor and would otherwise keep
         // moving (and re-showing) a window the user has asked to be rid of.
         PauseAutoHideForDrag();
+        _hiddenByUser = true;
         _appWindow.Hide();
     }
 
     /// <summary>Puts a user-hidden dock back on screen, without stealing focus.</summary>
     public void ShowAfterUserHide()
     {
+        _hiddenByUser = false;
         _appWindow.Show(activateWindow: false);
         UpdateSizeAndPosition();
         ApplyAutoHide();
@@ -1269,8 +1297,7 @@ public sealed partial class DockWindow : Window
         _profile.Items.Clear();
         SeedDefaults();
         _profile.Snapped = false;
-        _profile.FreeX = null;
-        _profile.FreeY = null;
+        DockPlacement.Clear(_profile);
         RebuildVisible();
         SaveConfig();
         UpdateSizeAndPosition();
@@ -1292,6 +1319,7 @@ public sealed partial class DockWindow : Window
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _dragTimer;
     private bool _dragging;
     private bool _dragOccurred;  // suppress the launch "tap" that may follow a drag/reorder
+    private bool _gestureCancelled; // the press is still down, but no longer moves anything
     private NativeMethods.POINT _dragStartCursor;
     private PointInt32 _dragStartWindow;
     private DockItem? _reorderItem; // non-null while a press started on an item
@@ -1313,6 +1341,7 @@ public sealed partial class DockWindow : Window
             return;
 
         _dragOccurred = false; // reset on every press so a prior drag never eats this click
+        _gestureCancelled = false;
         NativeMethods.GetCursorPos(out _dragStartCursor);
         _dragging = false;
 
@@ -1357,6 +1386,15 @@ public sealed partial class DockWindow : Window
             bool wasDragging = _dragging;
             _dragging = false;
 
+            if (_gestureCancelled)
+            {
+                _gestureCancelled = false;
+                // As below: let the trailing click arrive and be suppressed first.
+                DispatcherQueue.TryEnqueue(
+                    Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _dragOccurred = false);
+                return;
+            }
+
             if (_reorderItem is not null)
             {
                 var dragged = _reorderItem;
@@ -1379,6 +1417,9 @@ public sealed partial class DockWindow : Window
             }
             return;
         }
+
+        if (_gestureCancelled)
+            return; // waiting for the release
 
         NativeMethods.GetCursorPos(out var cur);
         int dx = cur.X - _dragStartCursor.X;
@@ -1411,6 +1452,39 @@ public sealed partial class DockWindow : Window
         }
 
         _appWindow.Move(new PointInt32(_dragStartWindow.X + dx, _dragStartWindow.Y + dy));
+    }
+
+    /// <summary>
+    /// Abandons a dock move, an item reorder or an incoming drop in progress, without saving any
+    /// of it. Every one of them works from screen positions captured when it began, which mean
+    /// nothing once the dock has been moved to another place. The drag timer is left to see the
+    /// button released, so that the click arriving then is not taken for a launch.
+    /// </summary>
+    private void CancelPointerGesture()
+    {
+        if (_dragTimer?.IsRunning == true)
+        {
+            var dragged = _reorderItem;
+            bool wasDragging = _dragging;
+            _gestureCancelled = true;
+            _reorderItem = null;
+            _dragging = false;
+
+            if (wasDragging)
+            {
+                _autoHideHeld = false; // the drag's own hold; nothing else will release it now
+                if (dragged is not null)
+                {
+                    dragged.SetMagnification(1);
+                    HideDragGhost(dragged);
+                    RebuildVisible(); // the reorder so far exists only in the visible list
+                    EnsureVisualAnimationRunning();
+                }
+            }
+        }
+
+        SetDropTarget(null);
+        ClearDropShell();
     }
 
     // ---- Item reorder mechanics ----
@@ -1614,7 +1688,15 @@ public sealed partial class DockWindow : Window
     {
         var pos = _appWindow.Position;
         var size = _appWindow.Size;
-        var work = DisplayArea.GetFromWindowId(_windowId, DisplayAreaFallback.Nearest).WorkArea;
+        var rect = new RectInt32(pos.X, pos.Y, size.Width, size.Height);
+        var monitors = DisplayMonitors.Query();
+        if (DockPlacement.MonitorShowing(rect, monitors) is not { } monitor)
+        {
+            // Dropped in the moment with no monitors. Keep the last real placement.
+            ApplyAutoHide();
+            return;
+        }
+        var work = monitor.WorkArea;
 
         // Only snap when the dock is dropped essentially AT an edge (a small tolerance),
         // otherwise it floats freely wherever it was dropped.
@@ -1627,8 +1709,7 @@ public sealed partial class DockWindow : Window
 
         // Remember exactly where it was dropped: this anchors the snapped position along the
         // edge (so it hides where you left it) and identifies the monitor it lives on.
-        _profile.FreeX = pos.X;
-        _profile.FreeY = pos.Y;
+        DockPlacement.Capture(_profile, rect, monitors);
 
         if (min <= snapThreshold)
         {
