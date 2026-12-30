@@ -9,11 +9,12 @@ namespace Anchor.Models;
 /// <see cref="DockConfig"/>, so changing them changes them everywhere at once.
 /// </para>
 /// <para>
-/// There is no monitor identifier here on purpose. A dock's monitor is implied by
-/// <see cref="FreeX"/>/<see cref="FreeY"/> — the display those coordinates fall on — which
-/// survives a reboot, a resolution change and a monitor being unplugged and plugged back in far
-/// better than any display id or device name does. Moving a dock to another monitor is therefore
-/// just writing coordinates on that monitor.
+/// Which monitor it belongs to is <see cref="Monitor"/>. Coordinates alone are not enough: when a
+/// monitor is added, removed or rearranged, Windows re-numbers the desktop, and the same
+/// <see cref="FreeX"/>/<see cref="FreeY"/> can then name a spot on a different monitor or on none.
+/// They remain the exact position on that monitor, and all there is in a config written before
+/// <see cref="Monitor"/> existed. <c>Services/DockPlacement.cs</c> is the only thing that should
+/// turn these into a rectangle, or write them.
 /// </para>
 /// </summary>
 public sealed class DockProfile
@@ -47,6 +48,15 @@ public sealed class DockProfile
     public int? FreeX { get; set; }
     public int? FreeY { get; set; }
 
+    /// <summary>
+    /// The monitor <see cref="FreeX"/>/<see cref="FreeY"/> were recorded on. Null for a dock that
+    /// has never been placed, and in configs from before 1.2.7 — those fall back to whichever
+    /// monitor the coordinates land on, which is then recorded here. Otherwise written only when
+    /// the user places the dock, never when it is moved to cope with a display change, so a dock
+    /// can return to its monitor.
+    /// </summary>
+    public DockMonitorAnchor? Monitor { get; set; }
+
     /// <summary>When snapped, hide the dock behind the edge and reveal on hover.</summary>
     public bool AutoHide { get; set; } = true;
 
@@ -62,4 +72,33 @@ public sealed class DockProfile
     /// default (the dock is horizontal everywhere).
     /// </summary>
     public bool VerticalWhenSideSnapped { get; set; }
+}
+
+/// <summary>
+/// The monitor a dock was placed on, and where on it — enough to find the same spot again after
+/// the monitor has moved on the desktop, changed resolution or scaling, or gone away and come back.
+/// </summary>
+public sealed class DockMonitorAnchor
+{
+    /// <summary>
+    /// The monitor's device paths (<c>\\?\DISPLAY#…</c>). Stable across layouts, unlike
+    /// <c>\\.\DISPLAY1</c>-style names, which Windows reassigns. Several when monitors were
+    /// mirrored: they share one area of the desktop, and any one of them identifies it.
+    /// </summary>
+    public List<string>? DevicePaths { get; set; }
+
+    /// <summary>The monitor's work area (physical pixels) and scale when the dock was placed.
+    /// While these still hold, the dock goes back to the exact pixel.</summary>
+    public int WorkX { get; set; }
+    public int WorkY { get; set; }
+    public int WorkWidth { get; set; }
+    public int WorkHeight { get; set; }
+    public double Scale { get; set; } = 1;
+
+    /// <summary>
+    /// Where the dock sat as a fraction (0–1) of the room it had to move in: 0 is against the
+    /// left/top, 1 against the right/bottom. Used when the work area's size or scale has changed.
+    /// </summary>
+    public double RelativeX { get; set; } = 0.5;
+    public double RelativeY { get; set; } = 0.5;
 }

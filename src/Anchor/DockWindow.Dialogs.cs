@@ -67,6 +67,7 @@ public sealed partial class DockWindow
         // the way the fly-out bars do, and re-arm on close.
         PauseAutoHideForDrag();
         flyout.Closed += (_, _) => ResumeAutoHideAfterDrag();
+        TrackFlyout(flyout);
 
         flyout.ShowAt(RootGrid, new FlyoutShowOptions
         {
@@ -74,6 +75,35 @@ public sealed partial class DockWindow
             Position = BarAnchorPoint(anchor, placement),
             ShowMode = FlyoutShowMode.Standard,
         });
+    }
+
+    /// <summary>Every fly-out and menu this dock has open, oldest first.</summary>
+    private readonly List<FlyoutBase> _openFlyouts = new();
+
+    /// <summary>Registers a fly-out or menu about to be shown, so that
+    /// <see cref="CloseOpenFlyouts"/> can find it.</summary>
+    private void TrackFlyout(FlyoutBase flyout)
+    {
+        _openFlyouts.Add(flyout);
+        flyout.Closed += (_, _) => _openFlyouts.Remove(flyout);
+    }
+
+    /// <summary>
+    /// Closes whatever this dock has open, for when the dock is moved by something other than the
+    /// user. A popup is placed once, when it opens, so it would stay behind at the old position.
+    /// </summary>
+    private void CloseOpenFlyouts()
+    {
+        // Ahead of the bar's own Closed, which does the same: it arrives a little later, and the
+        // drag must not commit an order worked out against the old position in between.
+        _barCellDragTimer?.Stop();
+        _barCellDragCleanup?.Invoke();
+        _barCellDragCleanup = null;
+
+        // Newest first, so a menu goes before the bar it was opened from. Copied because Closed
+        // removes from the list.
+        foreach (var flyout in Enumerable.Reverse(_openFlyouts).ToList())
+            flyout.Hide();
     }
 
     /// <summary>The panel body every one of them shares: a titled column its own controls go

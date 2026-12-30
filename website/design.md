@@ -13,8 +13,8 @@ This document describes the whole of the `website/` folder: what it is for, how 
 7. [Motion and feedback](#7-motion-and-feedback)
 8. [Components](#8-components)
 9. [Pages](#9-pages)
-10. [Asset library](#10-asset-library)
-11. [Arcade](#11-arcade)
+10. [Archive](#10-archive)
+11. [Breach, the 404 game](#11-breach-the-404-game)
 12. [Accessibility](#12-accessibility)
 13. [Privacy, storage and network requests](#13-privacy-storage-and-network-requests)
 14. [SEO and performance](#14-seo-and-performance)
@@ -27,13 +27,13 @@ This document describes the whole of the `website/` folder: what it is for, how 
 
 ## 1. Overview
 
-The public home of **Anchor** (also written AnchorDock or Anchor Dock), a free, open-source dock and app launcher for Windows built with WinUI 3 and .NET. It also introduces the author, lists their other software, publishes an asset library and hosts five browser games.
+The public home of **Anchor** (also written AnchorDock or Anchor Dock), a free, open-source dock and app launcher for Windows built with WinUI 3 and .NET. It also introduces the author, lists their other software, and has a one-button game on its 404 page.
 
-- Canonical origin: `https://www.anchordock-app.com/`
+- Canonical origin: `https://anchordock-app.com/`. `www` and `http` redirect to it, and the host serves `apps.html` as `/apps`, so canonicals, the sitemap and links use the extensionless form
 - Author: Ajay Kontham, publishing as **framedparadox**
 - Primary action: install Anchor from the Microsoft Store (`https://apps.microsoft.com/detail/9nlp5cwmkdj0`)
 - Source: `https://github.com/framedparadox/anchor-dock` (MIT)
-- Contact: `hello@anchordock-app.com`
+- Contact: `mail@anchordock-app.com`
 
 ## 2. Design principles
 
@@ -41,7 +41,7 @@ The site follows the habits of Apple product pages and apps.
 
 1. **Restraint.** Large headlines, generous space, a centred reading column and two alternating surfaces.
 2. **Show the real thing.** Real screenshots carry the message. Drawn demos are clearly illustrative.
-3. **Colour is an accent.** The brand gradient appears in single headline phrases, art and games. Surfaces stay neutral.
+3. **Colour is an accent.** The brand gradient appears in single headline phrases, art and the game. Surfaces stay neutral.
 4. **One theme system.** Components never hard-code a light or dark colour. Both themes come from the same tokens.
 5. **Respond at once.** Controls react on press. Dragged things follow the pointer.
 6. **Motion has a job** and can be interrupted. It always yields to `prefers-reduced-motion`.
@@ -58,31 +58,29 @@ The site follows the habits of Apple product pages and apps.
 | Fonts | System stack first (San Francisco on Apple devices, Segoe UI on Windows); Inter from Google Fonts as fallback |
 | Libraries | None |
 | Hosting | Static host with the site at the domain root, serving `404.html` for unknown paths |
-| Local preview | `python3 -m http.server --directory website`. `file://` cannot load the activity data or the design preview |
+| Local preview | `npx serve website` (it resolves extensionless links, which `python3 -m http.server` and `file://` do not) |
 
 ```
 website/
 ├── index.html · apps.html · about.html · changelog.html · feedback.html · privacy.html · 404.html
-├── games/            echo-dive · ghost-loop · cipher-rings · anchor-swing · mirror-twins
+├── archive/          Retired asset library and its five games (not linked, not indexed)
 ├── design.md · robots.txt · sitemap.xml
 └── assets/
     ├── css/
     │   ├── site.css      Type, layout and shared components
     │   ├── theme.css     Colour, material and shadow tokens; theme toggle (load after site.css)
     │   ├── about.css     About page only
-    │   └── arcade.css    Game pages only
+    │   └── notfound.css  404 page only
     ├── js/
     │   ├── theme.js          Theme choice (in <head>, not deferred)
     │   ├── site.js           Reveals, cookie notice, menu, segmented controls, home interactions
     │   ├── motion.js         Spring, momentum and rubber-band helpers
     │   ├── contrib-city.js   Contribution calendar and skyline (About)
-    │   ├── library.js        Screenshot viewer and design.md preview (About)
-    │   ├── feedback.js       Feedback form
-    │   └── arcade/           arcade.js (shared runtime) and one file per game
+    │   ├── breach.js         The 404 page game
+    │   └── feedback.js       Feedback form
     ├── data/github-contributions.json
     └── img/                  Screenshots, icons, social image
-        ├── apps/             Icons of the other apps
-        └── games/            One square artwork (SVG) per game
+        └── apps/             Icons of the other apps
 ```
 
 ## 4. Colour and theming
@@ -94,7 +92,7 @@ All colour tokens live in `theme.css`. Brand colours and the action blue live in
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `--paper` | `#fbfbfd` | `#000000` | Page and default stage |
-| `--paper-2` | `#f5f5f7` | `#101012` | Alternate stage, footer, game boards |
+| `--paper-2` | `#f5f5f7` | `#101012` | Alternate stage, footer |
 | `--card` | `#ffffff` | `#1c1c1e` | Cards, consoles, grouped fields |
 | `--fill` / `--fill-2` | black 5% / 9% | white 8% / 14% | Pills, tracks, quiet buttons |
 | `--thumb` | `#ffffff` | `#48484a` | Segmented control selection |
@@ -140,7 +138,7 @@ Add `.on-dark` to a component whose artwork needs darkness (the acrylic tile, th
 
 ## 6. Layout, shape and depth
 
-- Containers: `.wrap` 980px, `.wrap-wide` 1200px, documents 720px, feedback 640px, game 640px. Gutter 22px; navigation 52px.
+- Containers: `.wrap` 980px, `.wrap-wide` 1200px, documents 720px, feedback 640px, 404 game 800px. Gutter 22px; navigation 52px.
 - Stages: `.stage` (paper) and `.stage--alt`. Alternate them down a page.
 - Section padding: clamp(88px, 12vw, 150px); app sections clamp(56px, 7vw, 88px).
 - Radii: pills 980px; large cards 28px (console 32px); medium 18px; small 12px; app icons about 22%.
@@ -151,7 +149,7 @@ Add `.on-dark` to a component whose artwork needs darkness (the acrylic tile, th
 
 | Width | Changes |
 |---|---|
-| ≤ 1068px | Bento and four-column grids reduce; arcade cards stack below 1000px |
+| ≤ 1068px | Bento and four-column grids reduce |
 | 1024–1100px | Navigation gaps tighten |
 | ≤ 1023px | Navigation becomes a full-height menu |
 | ≤ 833px | Tabs, split rows, download card, work tiles stack |
@@ -170,10 +168,9 @@ No page may scroll sideways at 320px or wider.
 - Gestures hand their velocity to the spring and use momentum projection to choose where to settle. Past a limit they rubber-band.
 - Reveals: fade and 24px rise, 0.8s, once.
 - Segmented controls: the thumb slides to the selection.
-- Screenshot viewer: grows from the thumbnail and returns to it.
-- Continuous loops are limited to the home page demos and the games.
+- Continuous loops are limited to the home page demos and the 404 game.
 
-**Reduced motion:** transitions are instant, reveals show immediately, scripted loops do not run, springs jump to their target, particles and screen shake are off, and the contribution view appears already built. Games still animate their moving pieces, because movement is the content.
+**Reduced motion:** transitions are instant, reveals show immediately, scripted loops do not run, springs jump to their target, particles and screen shake are off, and the contribution view appears already built. The 404 game still moves once started, because movement is the content.
 
 ## 8. Components
 
@@ -183,7 +180,7 @@ No page may scroll sideways at 320px or wider.
 | Footer `.footer` | Same four columns and legal links on every page; some pages add notes |
 | Buttons | `.btn`, `.btn--ghost`, `.btn--quiet`, `.btn--small`, `.store-btn`, `.round-btn`, `.icon-btn`, `.app-pill`, `.more` |
 | Segmented control | `.segmented` > `.segmented__item`. Selection is `aria-selected`, `aria-pressed`, `aria-current` or a checked radio |
-| Cards | `.tile` (home bento), `.pcard`, `.app-card`, `.work__tile`, `.game-card`, `.change` (changelog) |
+| Cards | `.tile` (home bento), `.pcard`, `.app-card`, `.work__tile`, `.change` (changelog) |
 | Comparison | A real `<table class="compare">` that stacks on phones |
 | Form | `.field-group` > `.field`, grouped like an iOS list, with inline validation |
 | Cookie notice | Created by script, bottom right, informational only |
@@ -194,7 +191,7 @@ No page may scroll sideways at 320px or wider.
 
 **More Apps** — Cross-platform (`#desktop`), Windows (`#windows`), VS Code extensions (`#extensions`), MCP and CLI (`#cli`).
 
-**About** — introduction; *What I make* (five linked tiles); three principles; *A year, built up* (`#github`); asset library (`#asset-library`).
+**About** — introduction; *What I make* (five linked tiles); three principles; *A year, built up* (`#github`).
 
 **Changelog** — one row per release, newest first: a sticky version column and cards labelled New, Changed or Fixed. The full history is `CHANGELOG.md` in the repository.
 
@@ -202,7 +199,7 @@ No page may scroll sideways at 320px or wider.
 
 **Privacy** — the policy for the Anchor app.
 
-**404** — large gradient numeral, the requested path as text, and links home and to the Arcade. Root-relative URLs; `noindex`.
+**404** — large gradient numeral, the requested path as text, links home and to Feedback, and the Breach game (section 11). Links start at the site root through `<base href="/">`, so deep unknown addresses work; a small script points the base beside the file when `404.html` is opened itself. `noindex`.
 
 ### Contribution view
 
@@ -219,56 +216,25 @@ A 2D canvas drawing of one year: one block per day, height by the square root of
   "days": [ { "date": "YYYY-MM-DD", "day": 0, "week": 0, "level": 0, "commits": 0 } ] }
 ```
 
-## 10. Asset library
+## 10. Archive
 
-Location: `about.html#asset-library`.
+`archive/` keeps the retired asset library: `archive/index.html` (arcade, screenshots and a link to this document), the five games in `archive/games/`, and their code, art and styles in `archive/assets/`. Screenshots and shared styles are still loaded from `assets/`, because the home page uses them too.
 
-| Group | Contents | Actions |
+Nothing on the site links to the archive, its pages are `noindex` and `robots.txt` disallows it. A static host still serves it to anyone with the address; leave the folder out of the deployment to take it offline.
+
+## 11. Breach, the 404 game
+
+A buoy drifts along a waterline. Holding dives it; letting go makes buoyancy throw it back up, high enough to leap after a deep dive. One button: Space, arrow down, mouse or touch.
+
+| Obstacle | Where it is | How to pass |
 |---|---|---|
-| Arcade (`#arcade`) | Five games as cards with their artwork | Play |
-| Screenshots (`#screenshots`) | Twelve product screenshots | Open in the viewer; download |
-| Design (`#design`) | `design.md` | Open, download, preview |
+| Pier | Hangs from above to just under the surface | Dive |
+| Rock | Stands on the seabed, a little above the surface | Leap |
+| Reef | Grows from the seabed, stays under the surface | Float |
 
-**Rule: logos are never added to the asset library.** This excludes `logo.png`, `icon-180.png`, `icon-32.png`, `og.jpg` (it contains the logo), everything in `assets/img/apps/`, and `s-about.webp` (it shows the logo). Logos may appear elsewhere, such as the About tiles.
+The first three obstacles are one of each, labelled with the move. Gaps are measured in time, so there is always room to get ready. Speed rises with distance and is lower on narrow screens. The run pauses when the window loses focus. The canvas has a fixed logical height of 320; its width follows the screen.
 
-The viewer is a `<dialog>`: arrow keys or swipe to move, Escape or a click outside to close. Without scripts each item is a plain link to the image.
-
-## 11. Arcade
-
-### Page layout
-
-Game switcher → artwork, title and tagline → **console** (statistics and icon buttons, board with its start or result card, actions) → status line → *How to play* in three steps → the other four games.
-
-The console's width follows the viewport height (`--ratio` and `--chrome`) so the board and its controls fit on screen. Starting a round scrolls it into view if needed.
-
-### Shared runtime (`arcade.js`, global `Arcade`)
-
-| Member | Purpose |
-|---|---|
-| `store` | Numbers in `localStorage` under `arcade:<key>` |
-| `colors`, `alpha`, `shade` | Theme palette and colour helpers |
-| `canvas` | Fixed logical size, redrawn sharply at the displayed size |
-| `roundRect`, `circle`, `glow`, `orb` | Drawing helpers |
-| `loop` | Animation frames with `dt` capped at 0.05s |
-| `effects` | Particles, floating labels, screen shake |
-| `sound`, `haptic` | Short synthesised tones and vibration, both off when muted |
-| `controls` | Keys, taps, and drags that keep stepping while the pointer moves |
-| `overlay`, `hideOverlay` | Start, pause and result card with statistics and a badge |
-| `say`, `stat` | Live status line and statistics |
-
-Required elements: `#console`, `#board`, `#overlay`, `#ov-badge`, `#ov-title`, `#ov-text`, `#ov-stats`, `#ov-btn`, `#sound`, `#game-status`. Scripts load in this order: `site.js`, `motion.js`, `arcade.js`, the game.
-
-### The games
-
-| Game | Rules in brief | Controls | Best score key |
-|---|---|---|---|
-| **Echo Dive** (600×600) | Maze from 7×7 to 17×17, seen only by sonar. Step or bump costs 1 air, ping 4; first ping free. Air = 1.6 × route + 30. Reach the beacon to descend | Arrows, WASD, drag; Space or tap pings; restart | `echo-dive` |
-| **Ghost Loop** (600×600) | Each route to a star becomes a ghost that walks it back and forth; harmless for 1.2s. Fixed 60Hz simulation | Held keys; drag (relative on touch); P pauses; restart | `ghost-loop` |
-| **Cipher Rings** (560×560) | 3–6 rings of 8 positions; a ring may drag one other. Align every notch. Shortest solution found by breadth-first search | Drag with flick, or tap a side; arrows; Z undo, R reset, H hint | `cipher-rings` |
-| **Anchor Swing** (600×460) | Release a pendulum into a berth. Catch 1, dead centre 3 plus streak. Wind from the 4th catch, drift after 8. Three misses end | Press the board or button; Space, Enter; restart | `anchor-swing` |
-| **Mirror Twins** (640×320) | Two 6×6 boards, one input, the right side mirrored. Both must be home on the same move | Drag, arrows, buttons; Z undo, R reset, H hint | `mirror-twins` |
-
-A *Perfect* badge means the shortest solution without a hint. Ghost Loop pauses itself when the tab is hidden.
+`breach.js` keeps the rules (`create`, `step`, `speed`) free of the page, and exports them when loaded outside a browser so they can be simulated. Without scripts the game is not shown and the rest of the page works.
 
 ## 12. Accessibility
 
@@ -277,13 +243,13 @@ A *Perfect* badge means the shortest solution without a hint. Ghost Loop pauses 
 - Tabs support arrows, Home and End. The menu makes the page behind it inert.
 - Icon-only buttons have labels; decorative art is hidden from assistive technology.
 - Reduced motion, reduced transparency and increased contrast are honoured.
-- Games work by keyboard, pointer and touch and announce results. The boards are visual: Echo Dive, Ghost Loop and Anchor Swing are not playable without sight.
-- Colour is not the only cue: twins keep to their own board, rings are numbered, a new ghost has a dashed ring.
+- The 404 game works by keyboard, pointer and touch and announces the result. It is visual, so it is not playable without sight.
+- Colour is not the only cue: each obstacle differs in shape and position.
 
 ## 13. Privacy, storage and network requests
 
 - No cookies, analytics, advertising or tracking.
-- `localStorage`: `appsite-theme`, `appsite-cookie-notice`, `arcade:echo-dive`, `arcade:ghost-loop`, `arcade:cipher-rings`, `arcade:anchor-swing`, `arcade:mirror-twins`, `arcade:sound`.
+- `localStorage`: `appsite-theme`, `appsite-cookie-notice`, `appsite-404-best`. Archived games use `arcade:*`.
 - Third-party requests: Google Fonts only. The provider sees the visitor's IP address as with any web request.
 - Forms use the visitor's mail app. The clipboard is written only when *Copy message* is pressed.
 - The Privacy Policy page covers the Anchor app, not this website.
@@ -309,11 +275,9 @@ A *Perfect* badge means the shortest solution without a hint. Ghost Loop pauses 
 
 **Add a page** — copy an existing document page, set title, description, canonical and social tags, load `site.css`, `theme.css`, `theme.js` (head) and `site.js` (end), mark the current navigation link and add it to the sitemap.
 
-**Change the navigation or footer** — they are repeated in every HTML file (there is no include system). Edit all twelve and check widths between 1024 and 1100px.
+**Change the navigation or footer** — they are repeated in every HTML file (there is no include system). Edit all seven (and the archived game pages if they should match) and check widths between 1024 and 1100px.
 
 **Add an app** — add an `article.app-card` in `apps.html` and its icon in `assets/img/apps/`; mention it on About if it matters.
-
-**Add a game** — add `games/<slug>.html` (copy an existing one), `assets/js/arcade/<slug>.js` and `assets/img/games/<slug>.svg`; then update every switcher and *More in the Arcade* list, the About grid, the sitemap and section 11.
 
 **New release** — update the version on the home page (hero, Tech Specs, JSON-LD) and add a row to `changelog.html`.
 
@@ -326,8 +290,8 @@ A *Perfect* badge means the shortest solution without a hint. Ghost Loop pauses 
 - Every page in light and dark at 320, 390, 834, 1024, 1100 and 1440px.
 - No console errors; all local links and anchors resolve.
 - Theme choice, sound setting and cookie dismissal survive navigation.
-- Keyboard only: skip link, menu, tabs, activity chart, screenshot viewer, feedback form, one round of each game.
-- Touch: drag in each game, viewer swipe, skyline turn.
+- Keyboard only: skip link, menu, tabs, activity chart, feedback form, a run of the 404 game.
+- Touch: hold and release in the 404 game, skyline turn.
 - Reduced motion on; scripts off.
 - A deep unknown URL shows the styled 404 with status 404.
 

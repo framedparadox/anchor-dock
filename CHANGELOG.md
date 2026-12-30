@@ -4,6 +4,23 @@ All notable changes to Anchor are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); dates are when the change was made,
 not necessarily when it shipped in a release.
 
+## [v1.2.6]
+
+#### Changed
+
+- **Docks now auto-hide on an edge between two monitors.** They used to stay pinned there. The
+  dock slides behind the edge as it does elsewhere, without showing on the other screen. Because
+  the pointer doesn't stop at such an edge, rest it there for a moment to bring the dock back;
+  passing through to the other screen leaves it hidden.
+
+#### Fixed
+
+- **The dock stayed adrift after the screens changed**, for example on opening a laptop lid
+  while docked. It could float away from its edge, slide away from the pointer before a click
+  landed, or end up off-screen. Docks are now put back on their own monitor and edge after
+  monitors, resolution, scaling or the taskbar change, and after sleep. If a dock's monitor is
+  disconnected it waits at the same edge of the main screen and returns when the monitor does.
+
 ## [v1.2.5]
 
 #### Changed

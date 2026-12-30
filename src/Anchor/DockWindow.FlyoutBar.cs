@@ -140,6 +140,7 @@ public sealed partial class DockWindow
         // strip for the bar. Hold it out while the bar is up, then re-arm on close.
         PauseAutoHideForDrag();
         _activeBarFlyout = flyout;
+        TrackFlyout(flyout);
         flyout.Closed += (_, _) =>
         {
             // A cell drag in flight on this bar must stop the instant it closes, for ANY reason

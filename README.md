@@ -21,7 +21,7 @@ Official website: https://www.anchodock-app.com
   &nbsp;·&nbsp;
   <a href="https://www.anchodock-app.com"><strong>Official website</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://www.anchordock-app.com/feedback.html">Feedback</a>
+  <a href="https://anchordock-app.com/feedback">Feedback</a>
   &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
@@ -234,8 +234,9 @@ old glass-frost slider:
   flush and auto-hides behind *that* edge on *that* monitor, revealing on cursor approach. It
   tucks behind the physical screen edge — at the bottom that means **behind the taskbar**, with
   only a small **notch** peeking over it — stays at the position you placed it along the edge (no
-  jumping to center), and reveals when you reach the edge (or the notch). On an edge **shared with
-  another monitor** it stays pinned and visible instead of sliding into the neighboring screen.
+  jumping to center), and reveals when you reach the edge (or the notch). It hides the same way on
+  an edge **shared with another monitor**, without showing on the neighboring screen; there, rest
+  the pointer at the edge for a moment to reveal it.
 - **Transpose (optional)** — a Settings toggle makes the dock stack its icons
   vertically when snapped to the **left or right** edge; top, bottom and floating stay horizontal.
 - **Always on top (optional)** — the dock stays above other windows; a Settings toggle lets you
@@ -329,7 +330,7 @@ It publishes to `publish\Anchor-win-<arch>\`, zips each to `dist\Anchor-win-<arc
 and prints each zip's SHA-256. The version comes from
 [`src/Anchor/Anchor.csproj`](src/Anchor/Anchor.csproj) — bump `<Version>`, `<FileVersion>` and
 `<AssemblyVersion>` together, since Settings ▸ About reads the assembly version. Current version:
-**1.2.4**.
+**1.2.6**.
 
 ## Tests
 
@@ -759,8 +760,8 @@ the shortcut off if you don't want Anchor holding a global binding at all.
 tests will tell you if you missed a key.
 
 **Can I run it on multiple monitors?** Yes, two ways. A single dock hides and reveals on whichever
-monitor you dropped it on (and on an edge that borders another monitor it stays pinned and visible
-instead of sliding into the neighbor). Or give each screen its own: **Settings ▸ Docks ▸ Add dock**,
+monitor you dropped it on, including on an edge that borders another monitor, where it tucks away
+without showing on the neighbor. Or give each screen its own: **Settings ▸ Docks ▸ Add dock**,
 then pick its monitor — each dock keeps its own items and edge.
 
 **Can I use my own icon for an item?** Right-click it → **Edit…** → **Change icon…** and pick a
