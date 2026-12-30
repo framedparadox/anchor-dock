@@ -650,11 +650,19 @@ public sealed partial class DockWindow : Window
         _shownRect = shown;
         _outer = placement.Monitor.Bounds;
         _edgeHasNeighbor = placement.EdgeHasNeighbor;
-        _appWindow.MoveAndResize(_shownRect);
-        // Crossing onto a monitor with different scaling makes Windows rescale the window as it
-        // lands, on top of the size just asked for (which already allows for that scaling).
-        if (_appWindow.Size != new SizeInt32(_shownRect.Width, _shownRect.Height))
+        _placing = true; // lets a scaling change through a clipped window (see EnsureDpiGuard)
+        try
+        {
             _appWindow.MoveAndResize(_shownRect);
+            // Crossing onto a monitor with different scaling makes Windows rescale the window as
+            // it lands, on top of the size just asked for (which already allows for that scaling).
+            if (_appWindow.Size != new SizeInt32(_shownRect.Width, _shownRect.Height))
+                _appWindow.MoveAndResize(_shownRect);
+        }
+        finally
+        {
+            _placing = false;
+        }
         ClipToMonitor(null); // back in view; OnRelayoutApplied clips again if it stays hidden
         ApplyTopmost();
         ApplyWindowChrome();
@@ -1469,6 +1477,7 @@ public sealed partial class DockWindow : Window
             var dragged = _reorderItem;
             bool wasDragging = _dragging;
             _gestureCancelled = true;
+            _dragOccurred = true; // even short of the drag threshold, or the release launches
             _reorderItem = null;
             _dragging = false;
 

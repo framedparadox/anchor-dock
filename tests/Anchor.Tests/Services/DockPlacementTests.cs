@@ -268,6 +268,55 @@ public class DockPlacementTests
     }
 
     [Fact]
+    public void A_dock_whose_monitor_is_the_one_Windows_would_not_name_is_not_moved_away()
+    {
+        var laptop = Mon(Laptop, 0, 0, primary: true);
+        var external = Mon(External, 1920, 0);
+        var profile = Placed(new(2100, 300, 200, 50), new[] { laptop, external });
+
+        var result = Resolve(profile, laptop, external with { DevicePaths = Array.Empty<string>() });
+
+        Assert.False(result.IsFallback);
+        Assert.Equal(new RectInt32(2100, 300, 200, 50), result.Shown);
+    }
+
+    [Fact]
+    public void A_never_placed_dock_learns_its_monitor_and_stays_unplaced()
+    {
+        var profile = new DockProfile();
+        var monitors = new[] { Mon(Laptop, 0, 0, primary: true), Mon(External, 1920, 0) };
+        var first = DockPlacement.Resolve(profile, monitors, W, H, new PointInt32(2500, 500))!;
+
+        Assert.True(DockPlacement.TryAdoptMonitor(profile, first));
+        Assert.False(DockPlacement.TryAdoptMonitor(profile, first));
+
+        Assert.Null(profile.FreeX);
+        Assert.Null(profile.FreeY);
+        Assert.Equal(new[] { External }, profile.Monitor!.DevicePaths);
+        // Wherever its window has ended up, it goes back to that monitor.
+        var later = DockPlacement.Resolve(profile, monitors, W, H, new PointInt32(500, 500))!;
+        Assert.Equal(1920, later.Monitor.Bounds.X);
+    }
+
+    [Fact]
+    public void A_dock_placed_while_Windows_gave_no_paths_gains_them_and_keeps_its_geometry()
+    {
+        var laptop = Mon(Laptop, 0, 0, primary: true);
+        var external = Mon(External, 1920, 0);
+        var none = Array.Empty<string>();
+        var profile = Placed(new(2100, 300, 200, 50),
+            new[] { laptop with { DevicePaths = none }, external with { DevicePaths = none } });
+        double relativeX = profile.Monitor!.RelativeX;
+
+        Assert.True(DockPlacement.TryAdoptMonitor(profile, Resolve(profile, laptop, external)));
+
+        Assert.Equal(new[] { External }, profile.Monitor.DevicePaths);
+        Assert.Equal(relativeX, profile.Monitor.RelativeX);
+        Assert.Equal(1920, profile.Monitor.WorkX);
+        Assert.Equal((2100, 300), (profile.FreeX, profile.FreeY));
+    }
+
+    [Fact]
     public void A_never_placed_dock_is_bottom_centre_of_the_primary()
     {
         var result = Resolve(new DockProfile(), Mon(External, -1920, 0), Mon(Laptop, 0, 0, primary: true));

@@ -264,11 +264,9 @@
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const isDiveKey = (e) => e.code === 'Space' || e.code === 'ArrowDown';
-  document.addEventListener('keydown', (e) => {
+  // Only while the game has focus, so the keys still scroll the rest of the page.
+  canvas.addEventListener('keydown', (e) => {
     if (!isDiveKey(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-    // Leave Space to links and buttons, and the whole keyboard to an open menu.
-    if (e.target.closest && e.target.closest('a, button, input, textarea, select')) return;
-    if (document.documentElement.classList.contains('menu-open')) return;
     e.preventDefault();
     if (!e.repeat) press();
   });

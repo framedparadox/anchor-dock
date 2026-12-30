@@ -161,7 +161,9 @@ public sealed partial class DockWindow
     // A dock hidden behind a shared edge lies mostly over the neighbouring monitor, so Windows
     // counts it as that monitor's window. If the scaling there differs it sends WM_DPICHANGED,
     // which would resize and re-lay out a dock that has not left its own monitor. So the message
-    // goes no further while the window is clipped.
+    // goes no further while the window is clipped, except when the dock is being placed: there a
+    // change of scaling is real and the content has to follow it.
+    private bool _placing;
     private NativeMethods.SubclassProc? _dpiGuard; // rooted: Windows holds only the pointer
 
     private void EnsureDpiGuard()
@@ -169,7 +171,7 @@ public sealed partial class DockWindow
         if (_dpiGuard is not null)
             return;
         _dpiGuard = (hwnd, msg, wParam, lParam, _, _) =>
-            msg == NativeMethods.WM_DPICHANGED && _clip is not null
+            msg == NativeMethods.WM_DPICHANGED && _clip is not null && !_placing
                 ? 0
                 : NativeMethods.DefSubclassProc(hwnd, msg, wParam, lParam);
         if (!NativeMethods.SetWindowSubclass(

@@ -4,6 +4,19 @@ All notable changes to Anchor are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); dates are when the change was made,
 not necessarily when it shipped in a release.
 
+## [v1.2.7]
+
+#### Fixed
+
+- **An item could launch after the screens changed mid-press.** If a dock had to move while the
+  button was held on an item, letting go still counted as a click.
+- **A dock could jump to the main screen while its monitor was connected**, when Windows
+  identified some monitors but not that one.
+- **Some docks never remembered their monitor**: ones never dragged, and ones placed while
+  Windows couldn't identify monitors.
+- **A dock tucked behind an edge between two monitors could miss a scaling change**, and come
+  back with its contents at the old size.
+
 ## [v1.2.6]
 
 #### Changed

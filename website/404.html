@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- This page is served for unknown addresses at any depth, so its links start at the site root.
-       Opened as 404.html itself (a local preview, from disk or a parent folder), they start beside it. -->
+       Previewed locally as 404.html itself (from disk or a parent folder), they start beside it. -->
   <base href="/">
   <script>
     (function () {
-      var here = location.pathname.match(/^(.*\/)404(\.html)?$/);
+      var local = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      var here = local && location.pathname.match(/^(.*\/)404(\.html)?$/);
       if (here) document.querySelector('base').href = here[1];
     })();
   </script>
@@ -69,8 +70,8 @@
   </div>
 
   <div class="breach" hidden>
-    <canvas id="breach" tabindex="0" role="img" aria-label="Breach, a one-button game. Hold Space or press and hold to dive, let go to surface and leap."></canvas>
-    <p>While you're here: <strong>hold</strong> to dive, <strong>let go</strong> to leap. Space, arrow down, mouse or touch.</p>
+    <canvas id="breach" tabindex="0" role="img" aria-label="Breach, a one-button game. Press and hold, or focus it and hold Space, to dive; let go to surface and leap."></canvas>
+    <p>While you're here: <strong>hold</strong> to dive, <strong>let go</strong> to leap. Mouse or touch; click the game (or Tab to it) first to use Space or arrow down.</p>
     <p class="visually-hidden" id="breach-status" role="status" aria-live="polite"></p>
   </div>
 </main>
