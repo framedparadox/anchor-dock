@@ -21,7 +21,8 @@ public sealed record DockPlacementResult(
 /// <para>
 /// <see cref="Resolve"/> never changes the profile. Only the methods that record a decision the
 /// user made (<see cref="Capture"/>, <see cref="PlaceOnMonitor"/>, <see cref="Clear"/>) write to
-/// it, plus <see cref="TryAdoptMonitor"/>, which fills in the monitor for an older config.
+/// it, plus <see cref="TryAdoptMonitor"/>, which fills in a monitor that isn't
+/// identified yet.
 /// </para>
 /// </summary>
 public static class DockPlacement
@@ -128,20 +129,32 @@ public static class DockPlacement
     }
 
     /// <summary>
-    /// Fills in the monitor for a config that only has coordinates, keeping those coordinates.
-    /// Does nothing if a monitor is already recorded, or if the coordinates are not on any
-    /// connected monitor — that dock's monitor is missing, and guessing would lose it for good.
+    /// Fills in the monitor for a dock that doesn't have one identified, keeping its
+    /// coordinates: a config that only has coordinates, a dock that was never placed, or one
+    /// placed while Windows gave no device paths. Does nothing if the monitor is already
+    /// identified, or if the placement is a stand-in because the dock's own monitor is missing:
+    /// guessing then would lose it for good.
     /// </summary>
-    /// <param name="shown">The dock's rectangle from <see cref="Resolve"/>.</param>
+    /// <param name="placement">The result of <see cref="Resolve"/> for this dock.</param>
     /// <returns>True if the profile changed and should be saved.</returns>
     public static bool TryAdoptMonitor(DockProfile profile, DockPlacementResult placement)
     {
-        if (profile.Monitor is not null || profile.FreeX is not int x || profile.FreeY is not int y ||
-            placement.IsFallback || placement.Monitor.DevicePaths.Count == 0)
+        if (placement.IsFallback || placement.Monitor.DevicePaths.Count == 0)
             return false;
 
-        profile.Monitor = AnchorFor(
-            placement.Monitor, new RectInt32(x, y, placement.Shown.Width, placement.Shown.Height));
+        if (profile.Monitor is { } anchor)
+        {
+            if (anchor.DevicePaths is { Count: > 0 })
+                return false;
+            // The saved geometry is still what the coordinates were measured against.
+            anchor.DevicePaths = placement.Monitor.DevicePaths.ToList();
+            return true;
+        }
+
+        RectInt32? rect = profile.FreeX is int x && profile.FreeY is int y
+            ? new RectInt32(x, y, placement.Shown.Width, placement.Shown.Height)
+            : null;
+        profile.Monitor = AnchorFor(placement.Monitor, rect);
         return true;
     }
 
@@ -213,12 +226,14 @@ public static class DockPlacement
 
         var primary = monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
 
-        // Identity decides whenever both sides have one. If Windows wouldn't give device paths
-        // this time, "not found" means nothing, so that case goes by coordinates instead.
-        if (profile.Monitor?.DevicePaths is { Count: > 0 } saved &&
-            monitors.Any(m => m.DevicePaths.Count > 0))
+        // A match on identity decides. "Not found" means disconnected only when Windows named
+        // every monitor this time; otherwise it may be one of the unnamed, so go by coordinates.
+        if (profile.Monitor?.DevicePaths is { Count: > 0 } saved)
         {
-            return BestMatch(saved, profile, monitors) is { } match ? (match, false) : (primary, true);
+            if (BestMatch(saved, profile, monitors) is { } match)
+                return (match, false);
+            if (monitors.All(m => m.DevicePaths.Count > 0))
+                return (primary, true);
         }
 
         if (profile.FreeX is int x && profile.FreeY is int y)

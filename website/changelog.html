@@ -67,9 +67,27 @@
 
   <div class="releases">
 
-    <section class="release" aria-labelledby="v126">
+    <section class="release" aria-labelledby="v127">
       <div class="release__head">
         <span class="release__latest">Latest</span>
+        <h2 id="v127">1.2.7</h2>
+        <p>Steadier with several monitors.</p>
+      </div>
+      <div class="release__body">
+        <div class="change change--fixed">
+          <h3>Fixed</h3>
+          <ul>
+            <li><strong>An item could launch after the screens changed mid-press</strong>, when you let go of the button.</li>
+            <li><strong>A dock could jump to the main screen while its monitor was connected</strong>, if Windows couldn't identify that monitor.</li>
+            <li><strong>Some docks never remembered their monitor</strong>, such as one you had never dragged.</li>
+            <li><strong>A dock hidden between two monitors could miss a scaling change</strong> and come back with its contents at the old size.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="release" aria-labelledby="v126">
+      <div class="release__head">
         <h2 id="v126">1.2.6</h2>
         <p>Better with several monitors.</p>
       </div>
