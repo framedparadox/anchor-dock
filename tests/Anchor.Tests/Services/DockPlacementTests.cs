@@ -396,6 +396,50 @@ public class DockPlacementTests
         Assert.False(Resolve(profile, external, Mon(Laptop, 1920, 800)).EdgeHasNeighbor);
     }
 
+    [Fact]
+    public void A_monitor_sharing_only_part_of_the_docks_span_is_still_a_neighbour()
+    {
+        var external = Mon(External, 0, 0, primary: true);
+        var profile = Placed(new(1720, 400, 200, 50), new[] { external }, DockEdge.Right);
+
+        // Starts below the dock's middle, so only its bottom 10px are beside the other monitor.
+        Assert.True(Resolve(profile, external, Mon(Laptop, 1920, 440)).EdgeHasNeighbor);
+        Assert.False(Resolve(profile, external, Mon(Laptop, 1920, 450)).EdgeHasNeighbor);
+    }
+
+    [Theory]
+    [InlineData(-175, 400, 175, 0, 25, 50)]  // left, mid-slide
+    [InlineData(-194, 400, 194, 0, 6, 50)]   // left, hidden
+    [InlineData(1914, 400, 0, 0, 6, 50)]     // right, hidden
+    [InlineData(700, -44, 0, 44, 200, 6)]    // top, hidden
+    [InlineData(700, 1074, 0, 0, 200, 6)]    // bottom, hidden
+    public void A_dock_past_an_edge_keeps_only_the_part_on_its_monitor(
+        int x, int y, int partX, int partY, int partW, int partH)
+    {
+        var part = DockPlacement.PartOnMonitor(
+            new RectInt32(x, y, 200, 50), new RectInt32(0, 0, 1920, 1080));
+
+        Assert.Equal(new RectInt32(partX, partY, partW, partH), part);
+    }
+
+    [Fact]
+    public void A_dock_wholly_on_its_monitor_is_not_clipped()
+    {
+        var bounds = new RectInt32(-1080, 5, 1080, 1920);
+
+        Assert.Null(DockPlacement.PartOnMonitor(new RectInt32(-1080, 400, 200, 50), bounds));
+        Assert.Null(DockPlacement.PartOnMonitor(new RectInt32(-200, 1875, 200, 50), bounds));
+    }
+
+    [Fact]
+    public void A_shared_edge_waits_for_the_cursor_to_rest_and_an_outer_one_does_not()
+    {
+        Assert.True(DockPlacement.ShouldReveal(sharedEdge: false, TimeSpan.Zero));
+        Assert.False(DockPlacement.ShouldReveal(sharedEdge: true, TimeSpan.FromMilliseconds(100)));
+        Assert.True(DockPlacement.ShouldReveal(sharedEdge: true, DockPlacement.SharedEdgeDwell));
+        Assert.True(DockPlacement.RevealDepth(true) > DockPlacement.RevealDepth(false));
+    }
+
     [Theory]
     [InlineData(DockEdge.Right, 1919, 425, 2077, 425)]
     [InlineData(DockEdge.Left, 0, 425, -100, 425)]

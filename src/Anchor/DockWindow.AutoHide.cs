@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Anchor.Interop;
 using Anchor.Models;
 using Anchor.Services;
@@ -29,7 +30,6 @@ public sealed partial class DockWindow
     private DateTime _suppressHideUntil = DateTime.MinValue;
 
     private const int Peek = 6;      // px of the dock left visible when hidden (the notch band)
-    private const int HotZone = 6;   // px band at the edge that triggers a reveal
     private const int EdgePad = 24;  // slack around the dock's span
     private static readonly TimeSpan HideDelay = TimeSpan.FromMilliseconds(600);
 
@@ -46,14 +46,15 @@ public sealed partial class DockWindow
     // Whether snapped edges actually hide (vs. staying pinned flush and visible).
     private bool AutoHideEnabled => _profile.Snapped && _profile.AutoHide;
 
-    // True when another monitor sits immediately beyond the snapped edge (an interior / shared
-    // edge). Set on each relayout, from the placement, so it costs nothing per poll tick.
+    // True when another monitor sits beyond the snapped edge (an interior / shared edge). There
+    // the window is clipped to its own monitor as it hides (see ClipToMonitor). Set on each
+    // relayout, from the placement, so it costs nothing per poll tick.
     private bool _edgeHasNeighbor;
 
-    // The dock only auto-hides against a TRUE outer screen edge. On an edge shared with a
-    // neighboring monitor it would slide into that monitor instead of off-screen, so we keep it
-    // pinned flush & visible there rather than "hiding into the next screen".
-    private bool CanHide => AutoHideEnabled && !_edgeHasNeighbor;
+    private bool CanHide => AutoHideEnabled;
+
+    // Since when the cursor has been in the reveal strip of a hidden dock.
+    private DateTime? _atEdgeSince;
 
     // True while something is keeping the dock out — a drag, an open menu or fly-out, an editor
     // window. A relayout in the meantime must not restart the poll that would slide it away.
@@ -98,8 +99,111 @@ public sealed partial class DockWindow
     /// began in, so it must not run on into a new one.</summary>
     private void StopSlide() => _slideTimer?.Stop();
 
-    private void MoveWindowCoord(int coord) => _appWindow.Move(
-        HideIsVertical ? new PointInt32(_shownRect.X, coord) : new PointInt32(coord, _shownRect.Y));
+    private void MoveWindowCoord(int coord)
+    {
+        var to = HideIsVertical
+            ? new PointInt32(_shownRect.X, coord)
+            : new PointInt32(coord, _shownRect.Y);
+        var part = _edgeHasNeighbor
+            ? DockPlacement.PartOnMonitor(
+                new RectInt32(to.X, to.Y, _shownRect.Width, _shownRect.Height), _outer)
+            : null;
+
+        // Whichever of the two leaves less on show goes first, so no frame lands next door:
+        // sliding away, clip then move; coming back, move then unclip.
+        bool clipFirst = part is { } next && Area(next) < VisibleArea();
+        if (clipFirst)
+            ClipToMonitor(part);
+        _appWindow.Move(to);
+        if (!clipFirst)
+            ClipToMonitor(part);
+    }
+
+    // ---- Clipping at a shared edge ----------------------------------------
+    //
+    // Hiding moves the window past the edge of its monitor. On an outer edge that is off-screen;
+    // on a shared one it is the next monitor, so there the window is cut down to the part still
+    // on its own. A window region does that to drawing and clicks alike.
+
+    // The region on the window now; null when it has none.
+    private RectInt32? _clip;
+
+    private static long Area(RectInt32 r) => (long)r.Width * r.Height;
+
+    private long VisibleArea() =>
+        _clip is { } clip ? Area(clip) : (long)_shownRect.Width * _shownRect.Height;
+
+    private void ClipToMonitor(RectInt32? part)
+    {
+        if (part == _clip)
+            return;
+        if (part is not null)
+            EnsureDpiGuard();
+
+        nint region = part is { } p ? CreateClipRegion(p) : 0;
+        if (NativeMethods.SetWindowRgn(_hwnd, region, true) == 0)
+        {
+            // Windows owns the region only if it took it.
+            if (region != 0)
+                NativeMethods.DeleteObject(region);
+            Diag.Log("ClipToMonitor: SetWindowRgn failed");
+            return;
+        }
+
+        bool wasClipped = _clip is not null;
+        _clip = part;
+        // DWM draws the rounded frame and its shadow outside the region, onto the next monitor,
+        // unless rounding is off.
+        if (wasClipped != (part is not null))
+            ApplyWindowCorners();
+    }
+
+    // A dock hidden behind a shared edge lies mostly over the neighbouring monitor, so Windows
+    // counts it as that monitor's window. If the scaling there differs it sends WM_DPICHANGED,
+    // which would resize and re-lay out a dock that has not left its own monitor. So the message
+    // goes no further while the window is clipped.
+    private NativeMethods.SubclassProc? _dpiGuard; // rooted: Windows holds only the pointer
+
+    private void EnsureDpiGuard()
+    {
+        if (_dpiGuard is not null)
+            return;
+        _dpiGuard = (hwnd, msg, wParam, lParam, _, _) =>
+            msg == NativeMethods.WM_DPICHANGED && _clip is not null
+                ? 0
+                : NativeMethods.DefSubclassProc(hwnd, msg, wParam, lParam);
+        if (!NativeMethods.SetWindowSubclass(
+                _hwnd, Marshal.GetFunctionPointerForDelegate(_dpiGuard), 1, 0))
+            Diag.Log("EnsureDpiGuard: SetWindowSubclass failed");
+    }
+
+    // The radius of the rounded window DWM draws, which the region has to stand in for.
+    private const int CornerRadiusDip = 8;
+
+    /// <summary>
+    /// The rounded window, cut down to <paramref name="part"/>. That is what an outer edge shows:
+    /// round corners on the side facing the desktop, a straight cut along the screen edge.
+    /// </summary>
+    private nint CreateClipRegion(RectInt32 part)
+    {
+        int diameter = (int)Math.Round(2 * CornerRadiusDip * (_placement?.Monitor.Scale ?? 1));
+        nint region = NativeMethods.CreateRectRgn(
+            part.X, part.Y, part.X + part.Width, part.Y + part.Height);
+        // A rounded region stops one pixel short of the right and bottom it is given.
+        nint window = NativeMethods.CreateRoundRectRgn(
+            0, 0, _shownRect.Width + 1, _shownRect.Height + 1, diameter, diameter);
+        NativeMethods.CombineRgn(region, region, window, NativeMethods.RGN_AND);
+        NativeMethods.DeleteObject(window);
+        return region;
+    }
+
+    private void ApplyWindowCorners()
+    {
+        if (_clip is null)
+            WindowChrome.EnsureRoundedCorners(_hwnd, small: false);
+        else
+            WindowChrome.SetSquareCorners(_hwnd);
+    }
 
     // Called after every reposition (from UpdateSizeAndPosition).
     partial void OnRelayoutApplied()
@@ -117,8 +221,7 @@ public sealed partial class DockWindow
         }
         else if (_autoHideStarted)
         {
-            // Auto-hide off, or a shared/interior edge: pin the dock flush & visible instead of
-            // sliding it into the neighboring monitor.
+            // Auto-hide off: pin the dock flush & visible.
             Stop();
         }
         UpdateNotch();
@@ -190,6 +293,13 @@ public sealed partial class DockWindow
         _autoHideHeld = true;
         _pollTimer?.Stop();
         _slideTimer?.Stop();
+        _atEdgeSince = null;
+        // Held while tucked behind a shared edge: bring it back properly, which also unclips it.
+        if (_clip is not null)
+        {
+            _currentCoord = ShownCoord;
+            MoveWindowCoord(ShownCoord);
+        }
         _revealed = true; // don't fight the drag
         UpdateNotch();
     }
@@ -252,12 +362,17 @@ public sealed partial class DockWindow
         // Reveal from the physical screen edge (so moving the cursor onto the notch over the
         // taskbar reveals the dock), matching where it hides.
         bool atHotZone = DockPlacement.IsAtRevealEdge(
-            _profile.Edge, new PointInt32(p.X, p.Y), _shownRect, _outer, HotZone, EdgePad);
+            _profile.Edge, new PointInt32(p.X, p.Y), _shownRect, _outer,
+            DockPlacement.RevealDepth(_edgeHasNeighbor), EdgePad);
 
         bool overDock = inX && inY;
 
         var now = DateTime.UtcNow;
-        if (atHotZone || (overDock && _revealed))
+        _atEdgeSince = atHotZone ? _atEdgeSince ?? now : null;
+        // Revealed, the strip simply keeps it out; hidden, a shared edge wants the cursor to rest.
+        bool edgeReveals = _atEdgeSince is { } since &&
+                           (_revealed || DockPlacement.ShouldReveal(_edgeHasNeighbor, now - since));
+        if (edgeReveals || (overDock && _revealed))
         {
             _lastInside = now;
             if (!_revealed)

@@ -655,6 +655,7 @@ public sealed partial class DockWindow : Window
         // lands, on top of the size just asked for (which already allows for that scaling).
         if (_appWindow.Size != new SizeInt32(_shownRect.Width, _shownRect.Height))
             _appWindow.MoveAndResize(_shownRect);
+        ClipToMonitor(null); // back in view; OnRelayoutApplied clips again if it stays hidden
         ApplyTopmost();
         ApplyWindowChrome();
         OnRelayoutApplied();
@@ -1212,7 +1213,7 @@ public sealed partial class DockWindow : Window
     private void ApplyWindowChrome()
     {
         ApplyWindowBorder();
-        WindowChrome.EnsureRoundedCorners(_hwnd, small: false);
+        ApplyWindowCorners();
     }
 
     // The dock is topmost while snapped (so the auto-hide reveal shows over other windows), and
@@ -1250,9 +1251,10 @@ public sealed partial class DockWindow : Window
     {
         // Stop the auto-hide controller first: it polls the cursor and would otherwise keep
         // moving (and re-showing) a window the user has asked to be rid of.
-        PauseAutoHideForDrag();
         _hiddenByUser = true;
         _appWindow.Hide();
+        // After Hide: this may move the window back into view, which must not be seen.
+        PauseAutoHideForDrag();
     }
 
     /// <summary>Puts a user-hidden dock back on screen, without stealing focus.</summary>

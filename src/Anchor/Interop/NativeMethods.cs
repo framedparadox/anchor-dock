@@ -23,6 +23,37 @@ internal static partial class NativeMethods
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
 
+    // ---- Window regions ----------------------------------------------------
+    [LibraryImport("gdi32.dll")]
+    public static partial nint CreateRectRgn(int left, int top, int right, int bottom);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial nint CreateRoundRectRgn(
+        int left, int top, int right, int bottom, int ellipseWidth, int ellipseHeight);
+
+    public const int RGN_AND = 1;
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int CombineRgn(nint destination, nint source1, nint source2, int mode);
+
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool DeleteObject(nint handle);
+
+    [LibraryImport("user32.dll")]
+    public static partial int SetWindowRgn(nint hwnd, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    // ---- Window subclassing ------------------------------------------------
+    public delegate nint SubclassProc(
+        nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint refData);
+
+    [LibraryImport("comctl32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowSubclass(nint hwnd, nint proc, nuint id, nuint refData);
+
+    [LibraryImport("comctl32.dll")]
+    public static partial nint DefSubclassProc(nint hwnd, uint msg, nint wParam, nint lParam);
+
     // ---- Window Z-order / positioning -------------------------------------
     public static readonly nint HWND_TOPMOST = new(-1);
     public static readonly nint HWND_NOTOPMOST = new(-2);

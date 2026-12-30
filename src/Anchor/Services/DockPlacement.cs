@@ -7,8 +7,8 @@ namespace Anchor.Services;
 /// <param name="Shown">The dock's window when fully in view.</param>
 /// <param name="Monitor">The monitor it is on: it shows within the work area and hides against
 /// the full bounds.</param>
-/// <param name="EdgeHasNeighbor">Snapped to an edge with another monitor directly beyond it, so
-/// it must not auto-hide: it would slide onto that monitor instead of off the screen.</param>
+/// <param name="EdgeHasNeighbor">Snapped to an edge with another monitor beyond it, so a hidden
+/// dock must be clipped to its own monitor, or it would show on that one.</param>
 /// <param name="IsFallback">Its own monitor is not connected; this is a stand-in position. The
 /// saved placement must be left alone so the dock can go back.</param>
 public sealed record DockPlacementResult(
@@ -168,6 +168,40 @@ public static class DockPlacement
         };
     }
 
+    // ---- Edges shared with another monitor ----------------------------------
+
+    /// <summary>How long the cursor must rest at a shared edge to reveal a hidden dock.</summary>
+    public static readonly TimeSpan SharedEdgeDwell = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>
+    /// Depth of the reveal strip in physical pixels. Deeper on a shared edge: the cursor does not
+    /// stop there, it crosses into the next monitor, so it has nothing to rest against.
+    /// </summary>
+    public static int RevealDepth(bool sharedEdge) => sharedEdge ? 12 : 6;
+
+    /// <summary>
+    /// Whether a cursor that has been in the reveal strip for <paramref name="atEdgeFor"/> should
+    /// reveal a hidden dock. Immediate at an outer edge; on a shared one a cursor that is only
+    /// passing through must not.
+    /// </summary>
+    public static bool ShouldReveal(bool sharedEdge, TimeSpan atEdgeFor) =>
+        !sharedEdge || atEdgeFor >= SharedEdgeDwell;
+
+    /// <summary>
+    /// The part of <paramref name="window"/> that lies on its monitor, relative to the window's
+    /// own corner. Null when all of it does, so there is nothing to clip away.
+    /// </summary>
+    public static RectInt32? PartOnMonitor(RectInt32 window, RectInt32 bounds)
+    {
+        int left = Math.Max(window.X, bounds.X);
+        int top = Math.Max(window.Y, bounds.Y);
+        int width = Math.Max(0, Math.Min(window.X + window.Width, bounds.X + bounds.Width) - left);
+        int height = Math.Max(0, Math.Min(window.Y + window.Height, bounds.Y + bounds.Height) - top);
+        return width == window.Width && height == window.Height
+            ? null
+            : new RectInt32(left - window.X, top - window.Y, width, height);
+    }
+
     // ---- Which monitor ------------------------------------------------------
 
     private static (MonitorInfo Monitor, bool IsFallback)? FindMonitor(
@@ -273,19 +307,20 @@ public static class DockPlacement
     private static int ClampInto(int position, int start, int length, int size) =>
         Math.Clamp(position, start, start + Math.Max(0, length - size));
 
+    /// <summary>Whether any monitor lies where a hidden dock would slide to: the whole of that
+    /// area, not only the point beyond the dock's middle, as a monitor can share part of an edge.
+    /// </summary>
     private static bool HasNeighbor(
         DockEdge edge, RectInt32 shown, RectInt32 bounds, IReadOnlyList<MonitorInfo> monitors)
     {
-        int midX = shown.X + shown.Width / 2;
-        int midY = shown.Y + shown.Height / 2;
         var beyond = edge switch
         {
-            DockEdge.Top => new PointInt32(midX, bounds.Y - 2),
-            DockEdge.Left => new PointInt32(bounds.X - 2, midY),
-            DockEdge.Right => new PointInt32(bounds.X + bounds.Width + 2, midY),
-            _ => new PointInt32(midX, bounds.Y + bounds.Height + 2),
+            DockEdge.Top => new RectInt32(shown.X, bounds.Y - shown.Height, shown.Width, shown.Height),
+            DockEdge.Left => new RectInt32(bounds.X - shown.Width, shown.Y, shown.Width, shown.Height),
+            DockEdge.Right => new RectInt32(bounds.X + bounds.Width, shown.Y, shown.Width, shown.Height),
+            _ => new RectInt32(shown.X, bounds.Y + bounds.Height, shown.Width, shown.Height),
         };
-        return monitors.Any(m => Contains(m.Bounds, beyond));
+        return monitors.Any(m => Overlap(m.Bounds, beyond) > 0);
     }
 
     // ---- Geometry -----------------------------------------------------------

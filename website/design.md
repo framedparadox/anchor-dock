@@ -33,7 +33,7 @@ The public home of **Anchor** (also written AnchorDock or Anchor Dock), a free, 
 - Author: Ajay Kontham, publishing as **framedparadox**
 - Primary action: install Anchor from the Microsoft Store (`https://apps.microsoft.com/detail/9nlp5cwmkdj0`)
 - Source: `https://github.com/framedparadox/anchor-dock` (MIT)
-- Contact: `hello@anchordock-app.com`
+- Contact: `mail@anchordock-app.com`
 
 ## 2. Design principles
 

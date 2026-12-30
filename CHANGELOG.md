@@ -6,6 +6,13 @@ not necessarily when it shipped in a release.
 
 ## [v1.2.6]
 
+#### Changed
+
+- **Docks now auto-hide on an edge between two monitors.** They used to stay pinned there. The
+  dock slides behind the edge as it does elsewhere, without showing on the other screen. Because
+  the pointer doesn't stop at such an edge, rest it there for a moment to bring the dock back;
+  passing through to the other screen leaves it hidden.
+
 #### Fixed
 
 - **The dock stayed adrift after the screens changed**, for example on opening a laptop lid

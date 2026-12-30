@@ -86,6 +86,14 @@ public static class WindowChrome
             hwnd, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
     }
 
+    /// <summary>Square corners, which also drops the shadow DWM draws around a rounded window.</summary>
+    public static void SetSquareCorners(nint hwnd)
+    {
+        int pref = NativeMethods.DWMWCP_DONOTROUND;
+        NativeMethods.DwmSetWindowAttribute(
+            hwnd, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
+    }
+
     /// <summary>
     /// Re-applies rounded corners after a frame or layout change. DWM can drop the corner
     /// preference when the non-client frame is stripped or the window is moved/resized — which
