@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /archive/
 
-Sitemap: https://www.anchordock-app.com/sitemap.xml
+Sitemap: https://anchordock-app.com/sitemap.xml

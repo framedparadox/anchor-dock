@@ -11,7 +11,7 @@
     details.addEventListener('toggle', () => {
       if (!details.open || loaded) return;
       loaded = true;
-      fetch('design.md')
+      fetch('../design.md')
         .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
         .then((text) => { target.textContent = text; }) // textContent: shown as text, never run as markup
         .catch(() => {

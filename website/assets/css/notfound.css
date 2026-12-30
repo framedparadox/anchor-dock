@@ -1,0 +1,22 @@
+/* The 404 page: a short message with Breach under it. Uses the tokens in site.css and theme.css. */
+
+.notfound { align-content: center; gap: 0; padding: 40px var(--gutter) 64px; }
+.notfound h1.headline { font-size: clamp(72px, 12vw, 128px); }
+
+.breach { width: min(800px, 100%); margin: 32px auto 0; }
+.breach[hidden] { display: none; }
+.breach canvas {
+  display: block;
+  width: 100%;
+  height: clamp(230px, 40vw, 320px);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+  cursor: pointer;
+  /* Holding is the control: no scrolling, text selection or long-press menu. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.breach p { margin: 12px 0 0; font-size: 13px; color: var(--ink-2); }
